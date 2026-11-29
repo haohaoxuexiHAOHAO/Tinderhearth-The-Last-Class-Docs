@@ -102,7 +102,7 @@ public int WateredDaysThisCrop { get; private set; }           // rules/Economy/
 public bool IsFull => _actorIds.Count >= Capacity;            // rules/Progression/Roster.cs
 
 // 4) 初始化即赋值的只读属性：同时给出初值
-public MotorState Motor { get; } = new();                      // rules/Combat/ActorCombatState.cs
+public static TextCatalog Empty { get; } = new(new Dictionary<string, string>());   // rules/Foundation/Text/TextCatalog.cs
 
 // 5) init：只能在对象初始化时赋值，之后只读（见第十节）
 public bool ManualAdvance { get; init; }                       // src/World/GameCamera.cs
@@ -128,9 +128,8 @@ public int DaysToFirstRipe => StageDays.Sum();
 // rules/Progression/Roster.cs
 public bool Contains(string actorId) => _actorIds.Contains(actorId, StringComparer.Ordinal);
 
-// rules/Combat/DepthOverlap.cs
-public static double SeparationWorldPx(double aDepthWorldPx, double bDepthWorldPx) =>
-    Math.Abs(aDepthWorldPx - bDepthWorldPx);
+// rules/Combat/GridDistance.cs
+public static int Between(GridCell a, GridCell b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
 ```
 
 **对照 Java**：Java 没有这个。你得写
@@ -186,14 +185,14 @@ public void ApplySeasonChange(CropDefinition? crop, Season newSeason)
 **`!` 是"我确定不为 null"运算符（null-forgiving）**，压制编译器警告。上面那个 `crop!` 是本仓真实用到它的地方：`RequireCropForGrowth` 已经在 `crop` 为 null 时抛掉了，但编译器的流分析看不进那个方法，于是下一行仍认为 `crop` 可能为 null。
 
 ```csharp
-// src/World/DepthVisual.cs：另一种更常见的处理法 —— 用模式匹配代替 !
-if (GroundYWorldPx is not double ground)   // 可空 double 拆成非空局部变量
+// src/World/Combat/BattleStage.cs：另一种更常见的处理法 —— 用模式匹配代替 !
+if (_battle.MoveTo(cell) is not { } path)   // 走不过去时是 null，拆成非空局部变量
 {
-    return;                                // 拆不出来就不画
+    return;                                 // 拆不出来就不走
 }
 ```
 
-**能改结构就别用 `!`**：`is not double ground` 这种写法让编译器自己算出"后面这段里它一定非空"，而 `!` 是让编译器闭嘴。本仓只在"判空逻辑藏在另一个方法里"这一种情况下用 `!`。
+**能改结构就别用 `!`**：`is not { } path` 这种写法让编译器自己算出"后面这段里它一定非空"，而 `!` 是让编译器闭嘴。本仓只在"判空逻辑藏在另一个方法里"这一种情况下用 `!`。
 
 **好处**：把"可能为 null"写进类型信息，编译器能提醒未处理的路径，大幅减少运行时空引用。`!`、反射、外部输入或不完整初始化仍能绕过检查，因此边界处仍要校验 —— 本仓的边界校验一律用 `ArgumentNullException.ThrowIfNull(...)` 这一批静态方法（见 §18）。
 
@@ -215,8 +214,8 @@ SkillGroupChanged?.Invoke(_modifiers.Active);
 ### `??` 空合并（null-coalescing）
 
 ```csharp
-// src/World/DepthVisual.cs：射线探到地面就用那个 Y，没探到（悬崖外）就退到宿主节点的 Y
-public DepthSubject Subject => new(Actor.DepthWorldPx, GroundYWorldPx ?? _host.GlobalPosition.Y);
+// src/World/Combat/BattleStage.cs：指着的那一格走不到时 PathTo 给 null，换成一条空路
+IReadOnlyList<GridCell> path = _hovered is { } cell ? reach.PathTo(cell) ?? [] : [];
 
 // tests/Economy/PlotTests.cs：调用方没给就用这一份默认的测试用值
 StageDays = stageDays ?? [1, 1, 1, 1],
@@ -252,16 +251,16 @@ _cache ??= CreateCache();
 C# 的 `switch` **可以当表达式用**（直接返回值），比 Java 传统 switch 强太多。
 
 ```csharp
-// rules/Combat/StatusEffects.cs：枚举 → 数组下标，写成一张表
-private static int Index(StatusKind kind) => kind switch
+// rules/UI/WorldUILayout.cs：枚举 → 一个数，写成一张表
+public static int HealthBarWidthOf(BodyTier tier) => tier switch
 {
-    StatusKind.Hitstun => 0,
-    StatusKind.Invulnerable => 1,
-    _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "未知状态种类"),
+    BodyTier.Small or BodyTier.Human => UIMetrics.IconLarge,
+    BodyTier.Large => HudLayout.GaugeBarWidth,
+    _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "体型档没报，血条给不出宽"),
 };
 ```
 
-注意最后那一臂：`_` 是 default，而本仓在这个位置放的是 `throw` 而不是一个兜底值。**枚举加了新取值却忘了在这里加一臂时，它当场响** —— 悄悄返回 0 会让新状态被当成硬直。
+注意最后那一臂：`_` 是 default，而本仓在这个位置放的是 `throw` 而不是一个兜底值。**目标没报体型档、或者枚举加了新取值却忘了在这里加一臂时，它当场响** —— 悄悄给一个兜底宽度的话，没报的目标照样挂上一根血条，而那不报错。
 
 **对照 Java**：Java 14+ 有 `switch` 表达式（`case X -> ...`），比较接近了；但 C# 的更早、且能配**模式匹配**：
 
@@ -363,12 +362,12 @@ new Dictionary<(string, InputDeviceKind), string>
 private static readonly HarvestYieldRule Yield = new(
     BaseCount: 10, MinWaterFactor: 0.5, MaxWaterFactor: 1.0);
 
-// src/Platform/LocalPlayerController.cs：一串同类型的 bool，具名是唯一可读的写法
-JumpPressed: router.IsJustPressed(InputActions.Jump),
-LightPressed: router.IsJustPressed(InputActions.AttackLight),
+// src/World/Combat/BattleStage.cs：两个同类型的 bool 连着排，具名才读得出哪个是哪个
+[.. _battle.Current.Skills.Select(s => new SkillButtonState(
+    _text[s.NameKey], Enabled: playerTurn && Usable(s), Aiming: s == _aiming))],
 ```
 
-`new()`（不写类型）叫**目标类型 new**：左边已声明类型时，右边不用重复写。`MotorState Motor { get; } = new();` 等价 `= new MotorState();`。本项目只在"类型可还原"处这么写（左边有显式类型，或方法有返回类型），口径见代码仓 `CONVENTIONS.md` 的「构造与 `new`」那一节。
+`new()`（不写类型）叫**目标类型 new**：左边已声明类型时，右边不用重复写。`private readonly ActorControllerRegistry _controllers = new();`（`src/World/Combat/BattleStage.cs`）等价 `= new ActorControllerRegistry();`。本项目只在"类型可还原"处这么写（左边有显式类型，或方法有返回类型），口径见代码仓 `CONVENTIONS.md` 的「构造与 `new`」那一节。
 
 ---
 
@@ -466,9 +465,9 @@ private void OnSkillGroupChanged(SkillGroup group) => RefreshSkills();
 
 **对照 Java**：Java 没有语言级 event，你得自己维护 `List<Listener>` + `addListener/removeListener` + 遍历调用。C# 的 `event` 把这套内建了：`+=` 加订阅、`-=` 退订、`?.Invoke(...)` 广播。
 
-**两条纪律**（口径在代码仓 `CONVENTIONS.md` 的「事件订阅」那一节）：订阅必须在 `_ExitTree` 里解绑、与订阅成对；处理器用**具名方法**而不是 lambda，因为 lambda 要解绑就得保存并传回**同一个委托实例**，在 `-=` 时临时再写一个外观相同的新 lambda 是解不掉的 —— 而解不掉不报错，只表现为节点释放后回调还在跑。
+**两条纪律**（口径在代码仓 `CONVENTIONS.md` 的「事件订阅」那一节）：订阅必须在 `_ExitTree` 里解绑、与订阅成对，节点离开再进树时（被挪到别的父节点下、基地打仗时整棵摘下再挂回）`_Ready` 不再跑，所以解掉的要在 `_EnterTree` 接回来；处理器用**具名方法**而不是 lambda，因为 lambda 要解绑就得保存并传回**同一个委托实例**，在 `-=` 时临时再写一个外观相同的新 lambda 是解不掉的 —— 而解不掉不报错，只表现为节点释放后回调还在跑。
 
-**规则层现在一个 event 都没有**，这不是漏写：规则层的判定都是"调进去、拿返回值"的同步调用（`Plot.TryHarvest`、`DepthOverlap.WithHorizontal`），没有"过了一会儿有事发生"这种形状。将来统计事件总线那一批落地后规则层才会有"往外发"的一侧，用什么形状发到那时才定，进度见[待办台账](../spec/issues/README.md)。
+**规则层现在一个 event 都没有**，这不是漏写：规则层的判定都是"调进去、拿返回值"的同步调用（`Plot.TryHarvest`、`Battle.UseSkill`），没有"过了一会儿有事发生"这种形状。将来统计事件总线那一批落地后规则层才会有"往外发"的一侧，用什么形状发到那时才定，进度见[待办台账](../spec/issues/README.md)。
 
 ---
 
@@ -491,7 +490,7 @@ public enum PlotState
 }
 ```
 
-对照 Java：Java 枚举是"功能完整的类"（能带方法/字段），C# 枚举默认只是命名整数（更接近 C 的 enum）。给枚举配数据时用**静态工具类 + switch 表达式**（`StatusEffects.Index`、`HudPalette.ColorOf`），而不是像 Java 那样在枚举里塞方法。
+对照 Java：Java 枚举是"功能完整的类"（能带方法/字段），C# 枚举默认只是命名整数（更接近 C 的 enum）。给枚举配数据时用**静态工具类 + switch 表达式**（`WorldUILayout.HealthBarWidthOf`、`InputHints.LabelOf`），而不是像 Java 那样在枚举里塞方法。
 
 ⚠️ **底层是整数，但本仓刻意不用那个序号做持久化**。`ContentJson.Options` 给 JSON 装了 `JsonStringEnumConverter`，枚举**按名字**读写：
 
@@ -552,7 +551,7 @@ foreach (var (key, value) in table)
 
 对照 Java：Java 没有原生元组（要么定义类，要么用 `Map.Entry`/第三方 `Pair`），更不能拿它当 `HashMap` 的键而自动获得按值的 hashCode。C# 的具名元组轻量、带名字、能解构，相等性按字段算 —— 所以它当键是安全的。
 
-**边界**：元组适合"临时打包"。要被别处引用、要写文档注释、要带校验的数据一律用 `record`（见 §14）——本仓的 `ContentEntry`、`StatusEffect`、`HitReaction` 字段都不多，用的却是 record，因为它们各自要带一份说明"这个字段是什么量纲"。
+**边界**：元组适合"临时打包"。要被别处引用、要写文档注释、要带校验的数据一律用 `record`（见 §14）——本仓的 `ContentEntry`、`Strike`、`GridCell` 字段都不多，用的却是 record，因为它们各自要带一份说明"这个字段是什么"。
 
 ---
 
@@ -590,9 +589,9 @@ $"HUD 占屏 {share:P1}，超过一成就开始挤中间那块"     // :P1 = 百
 ### `const` 与 `static readonly`
 
 ```csharp
-// rules/Combat/CombatFeel.cs：编译期常量（Java: static final 基本类型）
-public const int PhysicsTicksPerSecond = 60;
-public const int MoveSpeedPixelsPerSecond = 104;
+// rules/UI/BattleFeel.cs：编译期常量（Java: static final 基本类型）
+public const double StepSeconds = 0.15;
+public const int LungePixels = 4;
 
 // rules/Economy/CropDefinition.cs：const 之间可以互相推导
 public const int StageCount = 5;
@@ -602,7 +601,7 @@ public const int RipeStage = StageCount - 1;
 public static readonly UISurface Surface = new("wristband", UILayer.Panel, SurfaceKind.View);
 ```
 
-`const` 只能用于编译期能定死的值（数字/字符串）；对象/数组用 `static readonly`（相当于 Java `static final`）。注意 C# 的常量命名是 PascalCase 而不是 `UPPER_SNAKE`（见 §12），而**量纲写在名字里**是本仓的硬约定 —— `MoveSpeedPixelsPerSecond` 读得出它是"世界像素每秒"。
+`const` 只能用于编译期能定死的值（数字/字符串）；对象/数组用 `static readonly`（相当于 Java `static final`）。注意 C# 的常量命名是 PascalCase 而不是 `UPPER_SNAKE`（见 §12），而**量纲写在名字里**是本仓的硬约定 —— `StepSeconds` 读得出它是秒，`LungePixels` 读得出它是像素。
 
 ### `out` 参数：一个方法"返回"多个结果
 
@@ -626,9 +625,6 @@ public bool TryGet(string actorId, out IActorController? controller) =>
 ### 参数修饰符 `in`
 
 ```csharp
-// rules/Combat/ActorCombatState.cs
-public void Tick(in CombatInput input, bool onFloor)
-
 // rules/Foundation/Actors/ActorControl.cs
 ActorIntent Decide(in ActorView view);
 ```
@@ -704,16 +700,20 @@ Java 通常是 `public boolean tryAdd(...) {`（`{` 跟在行尾，K&R 风格）
 Java 方法**默认可重写**（除非 `final`）；**C# 默认不可重写，基类要显式加 `virtual`，子类重写要加 `override`**。引擎层的节点类全在重写 Godot 基类给好的 `virtual` 方法：
 
 ```csharp
-// src/World/PlayerActor.cs
-public partial class PlayerActor : CharacterBody2D, IBlockingActor, IHittable
+// src/World/Combat/BattleStage.cs
+public sealed partial class BattleStage : Node2D
 {
-    public override void _Ready() { ... }                    // 节点进树时
-    public override void _PhysicsProcess(double delta) { ... }   // 每个物理帧
-    public override void _Draw() { ... }                     // 需要重画时
+    public override void _Ready() { ... }                              // 节点头一回进树、子节点都就绪时
+    public override void _Process(double delta) { ... }               // 每一帧
+    public override void _UnhandledInput(InputEvent @event) { ... }   // 一下输入没被界面接住时
 }
 
-// src/UI/LevelHud.cs：成对的两个，订阅与解绑各在一个里（见 §9）
+// src/World/Combat/BattleBoard.cs
+public override void _Draw() { ... }                                  // 需要重画时
+
+// src/UI/LevelHud.cs：订阅在 _Ready 与 _EnterTree 里接、在 _ExitTree 里解（见 §9）
 public override void _Ready() { ... }
+public override void _EnterTree() { ... }
 public override void _ExitTree() { ... }
 ```
 
@@ -731,7 +731,7 @@ public interface IActorController
 }
 ```
 
-一个类可以实现多个接口，`PlayerActor` 就同时是 `IBlockingActor` 与 `IHittable` —— 这与 Java 一样。本仓用它做两件事：把"谁驱动这个角色"变成可替换的（`ENG-5` 的预留），以及让编译器守住跨层约束（命中判定的两个参数都声明成 `IDepthActor`，于是"忘了给纵深"改签名才写得出来，见代码仓 `ARCHITECTURE.md`）。
+一个类可以实现多个接口，这与 Java 一样。本仓用接口做两件事：把"谁驱动这个角色"变成可替换的（`ENG-5` 的预留），以及让编译器守住跨层约束（世界那一层往身上挂血条与伤害数字的方法只收 `IWorldUITarget`，没报头顶高度与体型档的目标编译不过，见代码仓 `src/UI/IWorldUITarget.cs`）。
 
 **`sealed` 用得比 `virtual` 多**：本仓大量类型写成 `sealed class` / `sealed record`（相当于 Java 的 `final class`）。理由写在 `CONVENTIONS.md` 的「记录类型」那一节：它们不是设计为扩展点的类型，明说出来，读者就不会试着去继承。
 
@@ -748,12 +748,11 @@ public interface IActorController
 Java 只有引用类型（基本类型 int/double 除外）。**C# 有 `class`（引用类型）和 `struct`（值类型）两种自定义类型**。本仓的值类型一律写成 `readonly record struct` —— `record` 负责相等性与 `ToString`，`readonly` 保证全字段只读，`struct` 让它按值传：
 
 ```csharp
-// rules/Combat/StatusEffects.cs：一个状态的只读快照
-public readonly record struct StatusEffect(StatusKind Kind, int RemainingFrames, bool Removable);
+// rules/Combat/SkillUse.cs：一招打一个人打成了什么样
+public readonly record struct Strike(bool Hit, bool Critical, int Damage);
 
-// rules/Combat/HitResolution.cs：一次命中该产生什么反应
-public readonly record struct HitReaction(
-    int KnockbackWorldPx, int HitstunFrames, int HitstopFrames, bool IsHeavy);
+// rules/Economy/GridCell.cs：格子坐标
+public readonly record struct GridCell(int X, int Y)
 
 // rules/Foundation/Content/ContentCatalog.cs：一条内容文件，连同它来自哪个来源
 public readonly record struct ContentEntry(string RelativePath, string SourceName, string Text);
@@ -782,7 +781,7 @@ public readonly record struct ContentEntry(string RelativePath, string SourceNam
 
 **本仓一个运算符重载都没有，一个手写的 `Equals` 也没有** —— 这不是还没做，而是不需要做：
 
-- 要按值比较的类型全是 `record` 或 `record struct`，编译器**已经按字段生成**了 `Equals`、`GetHashCode`、`ToString` 与 `==`／`!=`。`tests/Combat/HitResolutionTests.cs` 里 `Assert.Equal(new HitReaction(...), light)` 能直接比出相等，靠的就是这套生成的相等性 —— 没有它，那条断言要逐字段写四遍。
+- 要按值比较的类型全是 `record` 或 `record struct`，编译器**已经按字段生成**了 `Equals`、`GetHashCode`、`ToString` 与 `==`／`!=`。`tests/Combat/BattleSkillTests.cs` 里 `Assert.Equal(new Strike(Hit: true, Critical: false, Damage: 30), use.Strike)` 能直接比出相等，靠的就是这套生成的相等性 —— 没有它，那条断言要逐字段写三遍。
 - 需要复合键的地方用元组（见 §10），它的相等性同样是编译器给的。
 - 需要非默认比较语义的地方（字符串按序数比）传 `StringComparer.Ordinal`，而不是去改类型的相等性（见 §8）。
 
@@ -796,18 +795,17 @@ public readonly record struct ContentEntry(string RelativePath, string SourceNam
 
 ```csharp
 // 一、纯判定：输入全从参数来，不持有任何状态、也不持有任何数
-// rules/Combat/DepthOverlap.cs
-public static class DepthOverlap
+// rules/Combat/GridDistance.cs
+public static class GridDistance
 {
-    public static bool Within(double aDepthWorldPx, double bDepthWorldPx, double toleranceWorldPx)
-    ...
+    public static int Between(GridCell a, GridCell b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
 }
 
 // 二、常量的唯一落点：调手感是改这一个文件，不是全代码翻魔法数
-// rules/Combat/CombatFeel.cs
-public static class CombatFeel
+// rules/UI/BattleFeel.cs
+public static class BattleFeel
 {
-    public const int PhysicsTicksPerSecond = 60;
+    public const double StepSeconds = 0.15;
     ...
 }
 
@@ -821,9 +819,9 @@ public static class GameMenu
 }
 ```
 
-`static class` = 不能 new、只能装静态成员的"函数与常量容器"，调用直接 `DepthOverlap.Within(...)`。对照 Java：Java 顶层类没有 `static` 修饰，你得写"全 static 方法 + 私有构造防实例化"的工具类（如 `Collections`）；C# 一个 `static class` 关键字表达此意图，编译器强制无实例成员、不可 new。
+`static class` = 不能 new、只能装静态成员的"函数与常量容器"，调用直接 `GridDistance.Between(...)`。对照 Java：Java 顶层类没有 `static` 修饰，你得写"全 static 方法 + 私有构造防实例化"的工具类（如 `Collections`）；C# 一个 `static class` 关键字表达此意图，编译器强制无实例成员、不可 new。
 
-**这个形状与"有状态的 class"怎么分**：问"它记不记得上一次调用"。`Plot` 记得（这一格锄过没有），所以是 class；`DepthOverlap` 不记得，同样的输入永远同样的输出，所以是 static class —— 也因此它的测试不用搭任何环境。
+**这个形状与"有状态的 class"怎么分**：问"它记不记得上一次调用"。`Plot` 记得（这一格锄过没有），所以是 class；`GridDistance` 不记得，同样的输入永远同样的输出，所以是 static class —— 也因此它的测试不用搭任何环境。
 
 ---
 
@@ -851,8 +849,8 @@ public void 浇过的天数越多收得越多(int waterDays, int expected) { ...
 ### `partial`
 
 ```csharp
-// src/World/PlayerActor.cs
-public partial class PlayerActor : CharacterBody2D, IBlockingActor, IHittable { ... }
+// src/World/Combat/BattleStage.cs
+public sealed partial class BattleStage : Node2D { ... }
 ```
 
 `partial` = 类定义可拆在多处、编译时合并。本项目 Godot 节点类都是 `partial`——因为 **Godot 的 C# 源生成器会自动生成另一半**（信号绑定等）和你这半合并。Java 没有（一个类必须写在一个文件里）。**规则层一个 `partial` 都没有**：那边没有源生成器参与。
@@ -904,7 +902,7 @@ public required IReadOnlyList<int> StageDays
 ```csharp
 ArgumentNullException.ThrowIfNull(crop);                    // rules/Economy/Plot.cs
 ArgumentException.ThrowIfNullOrEmpty(actorId);              // rules/Progression/Roster.cs
-ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frames);  // rules/Combat/StatusEffects.cs
+ArgumentOutOfRangeException.ThrowIfNegative(budget);        // rules/Combat/MovementMap.cs
 ```
 
 .NET 现成的参数校验入口，一行顶掉"if 判空再 throw"四行，而且异常消息里的参数名由编译器填（靠 `CallerArgumentExpression`，不用自己写 `nameof`）。Java 的近似物是 `Objects.requireNonNull`。
@@ -1079,7 +1077,7 @@ throw new ArgumentOutOfRangeException(
 2. `rules/Economy/CropDefinition.cs` —— 内容定义长什么样。`sealed record`、`required`、`field`、`init` 校验、switch 表达式里的各种模式，本仓的语法密度最高处。
 3. `rules/Economy/Plot.cs` —— 一台状态机。`private set`、`out` 参数、`is` 模式、"动作返回 bool、真缺陷才抛"那条判据。
 4. `tests/Economy/PlotTests.cs` —— 上面那两个怎么被测。`[Fact]`／`[Theory]`、中文测试名、集合表达式与具名参数。
-5. `rules/Combat/DepthOverlap.cs` —— 纯判定的静态类。顺带看它的注释怎么写"为什么这一半不在这里算"。
+5. `rules/Combat/GridDistance.cs` 与 `rules/Combat/Battle.cs` —— 一个是纯判定的静态类，一行；一个是一场仗的整台状态机，看它怎么把「被拒的原因」写成枚举交回去、不抛异常。
 6. `src/UI/InputRouter.cs` 与 `src/UI/LevelHud.cs` —— 跨层那一侧。`event` 的声明、触发、订阅与解绑成对，四处分别在哪。
 
 分层与边界的理由在代码仓 `ARCHITECTURE.md`，风格口径在 `CONVENTIONS.md`。遇到不认识的写法，先回本文查；查不到就往本文补一条（活文档）。

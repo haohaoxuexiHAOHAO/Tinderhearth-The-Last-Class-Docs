@@ -17,7 +17,7 @@ last_verified: 2026-11-28
 
 ## 依赖
 
-- `ENG-56`：它是这份需求排在最后的一条，其余各条都在它上游。
+- `ENG-56`（已关闭）：侧视即时那一套删了，这份需求别的几条都已落地。进那一场的是代码仓 `scenes/battle/battle.tscn`，从基地按调试键进、打完回基地（代码仓 `src/World/Base/BattleTrip.cs`，键登在 `rules/UI/DebugKeys.cs`）；一场仗的规则层入口是 `rules/Combat/Battle.cs`，测试里摆一间屋的帮手在 `tests/Combat/TestBattles.cs`。
 
 ## 验收标准
 

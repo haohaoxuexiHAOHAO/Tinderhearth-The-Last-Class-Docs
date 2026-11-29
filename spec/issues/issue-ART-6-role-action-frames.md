@@ -23,7 +23,7 @@ last_verified: 2026-10-27
 
 进仓的动作表在代码仓 `assets/self-drawn/test-role/`，一个动作一张横排的表；帧框 **44×32**、帧内锚点第 22 列、帧内地面行第 30 行（由实测极值算出）。
 
-`PlayerActor` 只载入 `idle`／`walk`／`run`／`jump`／`dodge`／`light`／`light2`／`light3`／`light_hit`／`heavy_hit`（列表在代码仓 `src/World/PlayerActor.cs`）。
+侧视那一版的主角只载入 `idle`／`walk`／`run`／`jump`／`dodge`／`light`／`light2`／`light3`／`light_hit`／`heavy_hit`；那一版随 `ENG-56` 删了，这套表现在没有场景显示。
 `general_defense`／`precise_defense`／`imbalance`／`death` 入仓备用**不载入**，`jump_attack`／`knocked_away` 未接 —— 防御、失衡、死亡与空中攻击的玩法都还不存在，载进来只会是「有图没规则」。
 
 **重击那一张（`heavy`）已从代码仓删掉**：普通攻击只剩轻攻击一种（侧视那版[战斗规则](../../../desc/战斗规则.md)的「按键与连击」），正式美术也不用画它；原画还在工作区的 art-source 里。受击那张 `heavy_hit` 照旧要，挨了重的那一下放它。
