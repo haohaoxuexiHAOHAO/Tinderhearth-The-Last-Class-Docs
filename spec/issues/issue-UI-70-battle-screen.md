@@ -52,7 +52,7 @@ last_verified: 2026-11-29
 - **胜负那个窗一关就结束这一场**：看导航栈里它还开着没有，不只接那个按钮 —— 返回键也关得掉它，而那一下由界面根收、不经那个窗（实测）。这条坑写在代码仓 `src/UI/IPlacedUI.cs` 的 `IPlacedSurface` 上，以后要「关上之后做事」的窗照它。没人接 `Finished` 时重开一场。
 - **挨打闪白是一段 canvas_item 着色器**（代码仓 `src/World/Combat/HitFlash.cs`）：整张图的操作，像素绘制原则允许用着色器。
 - **走一格、冲一下、闪白多久与 AI 一回合之后停多久**在代码仓 `rules/UI/BattleFeel.cs`，是起步值，看过再调。
-- **检查器里配的列表写成 C# 数组**：写成 `Godot.Collections.Array<T>` 时，导出那一步随机崩在编辑器退出时（实测），理由与写法在代码仓 `CONVENTIONS.md` 的「属性与字段」。基地与地形原有的四个列表一起改了，单独一次提交。
+- **检查器里配的列表写成 C# 数组**：写成 `Godot.Collections.Array<T>` 时，导出那一步时好时坏，坏时崩在编辑器退出时（实测）；写法与推断的缘由在代码仓 `CONVENTIONS.md` 的「属性与字段」。基地与地形原有的那几个列表一起改了，单独一次提交。
 
 ### 偏离
 
@@ -78,5 +78,6 @@ last_verified: 2026-11-29
 | 同上，把场景里的 Board 去掉、把一个站位的阵营改成中立（跑完已删） | 分别报「Board 没接上 —— 它要的是格子上的记号那一层」与「站位 (14, 7)（diren2）的阵营只能是我方或敌方」 | 通过 |
 | 开窗口跑 90 帧 | 闪白着色器没有报错 | 通过 |
 | 代码仓 `PictureSetCheckTests`，把「一次报全」故意改坏再改回 | 改坏时 2 条红，改回 7 条全过 | 通过 |
-| `python tools/verify.py --upto export` 连跑，看导出那一步崩不崩 | 列表还是 `Godot.Collections.Array<T>`、加上这一条的改动：8 次崩 6 次，都是退出码 0xC0000005、崩在 `Godot.Collections.Array.Finalize`；只有上一次提交：3 次都过；只把这一条新加的两个改成 C# 数组：4 次崩 1 次；全改成 C# 数组：14 次都过 | 通过 |
+| `python tools/verify.py --upto export` 连跑，看导出那一步崩不崩 | 列表还是 `Godot.Collections.Array<T>`、加上这一条的改动：11 次崩 6 次，都是退出码 0xC0000005、崩在 `Godot.Collections.Array.Finalize`；只有上一次提交：3 次都过；只把这一条新加的两个改成 C# 数组：4 次崩 1 次；全改成 C# 数组：16 次都过 | 通过 |
 | `python tools/check_docs.py`（设计仓） | 0 项必须修复 | 通过 |
+| 代码仓提交 | `95927f8`（检查器里的列表改成 C# 数组）、`c8ce925`（打一场仗那一屏）、`2ecff31`（那条规矩分清实测与推断） | —— |
