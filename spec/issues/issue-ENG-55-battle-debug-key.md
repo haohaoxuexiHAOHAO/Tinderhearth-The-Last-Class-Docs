@@ -17,7 +17,7 @@ last_verified: 2026-11-28
 
 ## 依赖
 
-- `UI-70`：进的是那个战斗场景。
+- `UI-70`（代码已落地）：进的是代码仓 `scenes/battle/battle.tscn`。打完那一下是它根节点上的 `BattleStage.Finished`（代码仓 `src/World/Combat/BattleStage.cs`），回基地接它；没人接时那个场景自己重开一场。
 
 ## 验收标准
 
