@@ -170,9 +170,9 @@ last_verified: 2026-11-28
 
 **验收标准**：
 
-- [ ] 可测试：基地里一个开发期调试键进这一场；它登在调试键表里（代码仓 `rules/UI/DebugKeys.cs`），「同一个物理位不被两个动作抢」那条测试一起判它。
-- [ ] 可核对：打完回到基地，日期、地、背包与存档一件不变，进去之前没存档的改动（比如刚播下的种子）也还在。
-- [ ] 可核对：这一场不进存档；打到一半退出游戏，下次照存档从基地开始。
+- [x] 可测试：基地里一个开发期调试键进这一场；它登在调试键表里（代码仓 `rules/UI/DebugKeys.cs`），「同一个物理位不被两个动作抢」那条测试一起判它。
+- [x] 可核对：打完回到基地，日期、地、背包与存档一件不变，进去之前没存档的改动（比如刚播下的种子）也还在。
+- [x] 可核对：这一场不进存档；打到一半退出游戏，下次照存档从基地开始。
 - [ ] **作者实机确认**：播一格种子、按调试键打一场、回来，那一格还在。
 
 ### US-012：删掉侧视即时那一套代码
@@ -286,7 +286,7 @@ last_verified: 2026-11-28
 
 - **规则层与引擎层分开**：一场仗的状态、出手顺序、走格子与找路、出手结算、AI 与胜负都在规则层（不引用 Godot），有单测；引擎层只把点击翻成命令、把结果画出来。
 - **找路自己写**：Godot 里做格子战棋的开源项目都是 GDScript，没有 C# 的（[GDQuest 的 2D 战棋移动演示](https://github.com/gdquest-demos/godot-2d-tactical-rpg-movement)代码 MIT、美术 CC-BY-NC-SA；[Grid-based-Tactics-Template](https://github.com/davisbrandon02/Grid-based-Tactics-Template)；[godot-tactical-rpg](https://github.com/ramaureirac/godot-tactical-rpg)），只借它们的做法：先铺出能走到的格子，再取路径画预览。Godot 自带的 [AStarGrid2D](https://docs.godotengine.org/en/4.5/classes/class_astargrid2d.html) 有一种斜走模式（`DIAGONAL_MODE_AT_LEAST_ONE_WALKABLE`：路径段旁边至少两处障碍才不走斜线），对得上「不许斜穿」，但它表达不了同伴可穿不可停、贴着敌人多花 1 点，规则层也不引用 Godot，所以不用。找路用 .NET 自带的 [PriorityQueue](https://learn.microsoft.com/dotnet/api/system.collections.generic.priorityqueue-2) 按花费从小到大铺开。
-- **回基地不重载基地**：进战斗时把基地那一棵树从场景树上摘下、不释放，打完挂回去，所以没存档的改动也还在。**待验证**：摘下再挂回时基地各节点的 `_Ready` 不再跑、输入与每帧处理照旧（[Node 的 `_ready` 只跑一次，要再跑得调 `request_ready`](https://docs.godotengine.org/en/stable/classes/class_node.html#class-node-private-method-ready)）。验证办法：落地时起一次性探针，播一格、进战斗、回来，读那一格与日期。
+- **回基地不重载基地**：进战斗时把基地那一棵树从场景树上摘下、不释放，打完挂回去，所以没存档的改动也还在（[Godot 文档 · Change scenes manually](https://docs.godotengine.org/en/stable/tutorials/scripting/change_scenes_manually.html) 的第三种做法）。实测：摘下再挂回时基地各节点的 `_Ready` 不再跑（[Node 的 `_ready` 只跑一次](https://docs.godotengine.org/en/stable/classes/class_node.html#class-node-private-method-ready)），输入与每帧处理照旧；离开树时解掉的订阅与登记却不会自己回来，所以基地里的节点进树时要把它们接回来（代码仓 `CONVENTIONS.md` 的「事件订阅」）。
 - **数值都从数据读**：属性、行动力起步值、面板换算参数、距离倍率、防御减免的 K、格挡减多少都在代码仓 `data/` 里，缺了当场报错；desc 定了的照 desc（挨着 50%、暴击倍率基础 145%、人形行动力 5），写「待定」的标明占位。
 - **随机源注入**：命中与暴击都从外面给的随机源取，测试按顺序给。
 - **状态载体一起删**：[ADR-0035](../decisions/ADR-0035-战斗改成俯视的格子回合制.md)写的是侧视那一批里除状态载体之外删掉或重写；现有那个载体按帧算、只认硬直与无敌，回合制用不上，所以一起删，「格挡」按「到自己下一回合」另写。
