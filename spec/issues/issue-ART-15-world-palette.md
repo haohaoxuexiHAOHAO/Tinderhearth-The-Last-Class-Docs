@@ -2,7 +2,7 @@
 type: workdoc
 status: draft
 owner: project
-last_verified: 2026-11-07
+last_verified: 2026-11-29
 ---
 
 # ART-15：世界侧配色：角色、地形与物件的色板
@@ -30,7 +30,6 @@ last_verified: 2026-11-07
 - [ ] 秋草（`hay`）对天然裸土（`soil`）
 - [ ] 冬天的草地（`snow`）上放一块石头（`stone`）
 - [ ] 湿耕地（`wet`）对干耕地（`rust`）与天然裸土（`soil`）
-- [ ] 侧视的天（`sky`）做底，前面是地面（`soil`）、石头（`stone`）与人（`skin`）：地平线、石头的亮顶与人的轮廓都读得出来
 
 **作物与果实**
 
