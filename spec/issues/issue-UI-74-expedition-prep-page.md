@@ -19,7 +19,7 @@ last_verified: 2026-11-29
 ## 依赖
 
 - 委托模板与它支持几人已落地（代码仓 `rules/Combat/CommissionTemplate.cs`）；手上那一条在出发那一刻离开板，这一页做出发那一下。
-- `GP-188`：每人现在还有几点精力、现在几点。
+- 每人还有几点精力、现在几点已落地（代码仓 `rules/Economy/WorldState.cs` 的 `EnergyLeftOf` 与 `Time`），这一页读它们。
 
 ## 验收标准
 
