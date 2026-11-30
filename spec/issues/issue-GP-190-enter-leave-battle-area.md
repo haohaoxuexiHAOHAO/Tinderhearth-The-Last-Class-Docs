@@ -15,6 +15,7 @@ last_verified: 2026-11-29
 
 - PRD：[`spec/prd-first-expedition.md`](../prd-first-expedition.md) 的 `US-007`、`US-012`，`FR-26` 到 `FR-28` 与 `FR-40`。
 - 换场景照代码仓 `src/World/Base/BattleTrip.cs`：基地那一棵树摘下、不释放，回来再挂上（那份需求的「技术考虑」）。
+  出发时人在城里，基地已经由代码仓 `src/World/Maps/MapTravel.cs` 摘下放着，所以进出战斗区域接在它上面，回家挂回的是它摘下的那一个基地。
 - 它是 `GP-42`（关卡系统）最低的那一份。
 
 ## 依赖
