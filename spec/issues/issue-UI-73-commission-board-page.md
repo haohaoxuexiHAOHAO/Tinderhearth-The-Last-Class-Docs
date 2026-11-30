@@ -21,7 +21,8 @@ last_verified: 2026-11-29
 
 - 板上的委托、押金与冒险评级已落地（代码仓 `rules/Combat/CommissionBoard.cs`），这一页读它们。
 - 现在几点已落地（代码仓 `rules/Economy/WorldState.cs` 的 `Time`），这一页拿它判回不回得到 22:00 以前。
-- `GP-130`：委托板在酒馆里面，要进得去才看得到。
+- 酒馆里面进得去了（代码仓 `scenes/interior/rust_moon_tavern.tscn`），委托板那个灰盒节点是 `Actors/Board`，这一页给它接上脚本。
+- 手柄上交互键也进门（代码仓 `rules/Foundation/Maps/DoorPick.cs`）：委托板离门近时，交互键先开板还是先进门，这一条做的时候定，挑法照那样写在规则层、有测试盯着。
 
 ## 验收标准
 
