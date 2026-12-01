@@ -1,10 +1,10 @@
 ---
 type: adr
-status: proposed
+status: accepted
 owner: project
 last_verified: 2026-12-01
 decided: 2026-12-01
-supersedes: ADR-0019 整份；ADR-0010 里「两者的一级标题都写成一句结论」那一条，只对系统文档与跨系统模型（提案不变）。本份还在提议中，定下之前这两份照旧有效
+supersedes: ADR-0019 整份；ADR-0010 里「两者的一级标题都写成一句结论」那一条，只对系统文档与跨系统模型（提案不变）
 ---
 
 # ADR-0037：系统文档照 desc 的写法写，换掉九节骨架

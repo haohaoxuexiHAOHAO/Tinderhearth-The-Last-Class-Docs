@@ -1,23 +1,21 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""系统文档可读性审计：术语覆盖 ＋ 句长分布 —— **只列不判**，退出码恒为 0。
+"""系统文档可读性审计：句长分布 ＋ 加粗与自造词 —— **只列不判**，退出码恒为 0。
 
 为什么它不判对错：机器不知道哪个词是「自造的」。要判就得有一份普通词白名单，
 而白名单是每写一份文档就补一格的债（`ENG-18` 留下的判断方向：守卫的默认面要是
 「全部」）。句长同理 —— 量得出长度，判不出一句话通不通顺。所以本入口只把命中
 列出来，判断留给人。
 
-**它绿了不等于没问题。** 真正会报错的那几条在 `tools/check_docs.py` 里（`DOC-93`）：
-术语节里的词必须在本页正文出现过、每张图旁有重画条件、图里的标签在正文找得到
-（共用术语表随 ADR-0036 删了，游戏里的词以工作区根 desc 为准）。**句长那一条的上限要按
-本入口报的分布来定**，定之前不许开成失败 —— 误报多的门禁会被绕过，而被绕过的门禁
-比没有门禁更坏。
+**它绿了不等于没问题。** 真正会报错的那几条在 `tools/check_docs.py` 里：句长、加粗、
+自造词、每张图旁有重画条件、图里的标签在正文找得到。**那几条的上限照本入口 `--desc`
+报的分布来定** —— 误报多的门禁会被绕过，而被绕过的门禁比没有门禁更坏。
 
 用法（从设计仓根目录运行）：
     python tools/audit_readability.py                  # 全部系统文档
     python tools/audit_readability.py 地块系统           # 只看一份（文件名可省「.md」）
     python tools/audit_readability.py --top 20         # 列最长的若干句
-    python tools/audit_readability.py --desc           # 改看工作区根 desc：新骨架那几条上限照它定
+    python tools/audit_readability.py --desc           # 改看工作区根 desc：写法那几条上限照它定
 """
 
 from __future__ import annotations
@@ -33,8 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # 本入口自己再写一份的话，这里列出来的分布就不是守卫判的那个量 ——
 # 而定上限正是照这里的分布定的，两处分叉会让那个数失去依据。
 from check_docs import (  # noqa: E402
-    DESC_DIR, PLAIN_BOLD_PER_K, PLAIN_SENTENCE_LIMIT, PLAIN_WORDS, SENTENCE_LIMIT,
-    bold_count, h1_title, plain_word_hits, prose_sentences, terms_section,
+    DESC_DIR, PLAIN_BOLD_PER_K, PLAIN_SENTENCE_LIMIT, PLAIN_WORDS,
+    bold_count, plain_word_hits, prose_sentences,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,8 +58,7 @@ def report_sentences(docs: dict[str, str], targets: list[str], top: int) -> None
     # 定上限就看这张表：把线放在「再往下调就要报一大片」的那个拐点上。
     # 候选档位**从分布本身算出来**，不写成一串字面值 —— 那串里只要出现守卫现在用的
     # 那个数，这个数就有了第二个家。
-    print("\n候选上限 → 会报多少条（守卫现在的上限：旧骨架 "
-          f"{SENTENCE_LIMIT} 字，新骨架 {PLAIN_SENTENCE_LIMIT} 字）：")
+    print(f"\n候选上限 → 会报多少条（守卫现在的上限：{PLAIN_SENTENCE_LIMIT} 字）：")
     step = 10
     lo = max(step, (pct(0.90) // step) * step)
     hi = ((lens[-1] + step - 1) // step) * step
@@ -77,8 +74,8 @@ def report_sentences(docs: dict[str, str], targets: list[str], top: int) -> None
 
 
 def report_style(docs: dict[str, str], targets: list[str]) -> None:
-    """每一份加粗多密、用了几处自造词。新骨架那两条守卫的上限照 `--desc` 这一栏定。"""
-    print(f"\n── 加粗与自造词（新骨架守卫：加粗每千字至多 {PLAIN_BOLD_PER_K} 处、自造词 {len(PLAIN_WORDS)} 个不用）──")
+    """每一份加粗多密、用了几处自造词。那两条守卫的上限照 `--desc` 这一栏定。"""
+    print(f"\n── 加粗与自造词（守卫：加粗每千字至多 {PLAIN_BOLD_PER_K} 处、自造词 {len(PLAIN_WORDS)} 个不用）──")
     total_bold = total_chars = total_words = 0
     for name in targets:
         text = docs[name]
@@ -115,7 +112,7 @@ def main() -> int:
         return 0
 
     if use_desc:
-        print(f"工作区根 desc {len(docs)} 份／本次看 {len(targets)} 份（新骨架那几条上限照这里定）")
+        print(f"工作区根 desc {len(docs)} 份／本次看 {len(targets)} 份（写法那几条上限照这里定）")
         report_sentences(docs, targets, top)
         report_style(docs, targets)
         print("\n本入口**只列不判**，上面的数字不是判定结果。")
@@ -123,30 +120,6 @@ def main() -> int:
         return 0
 
     print(f"系统文档 {len(docs)} 份／本次看 {len(targets)} 份")
-
-    no_section = []
-    plain = []
-    for name in targets:
-        text = docs[name]
-        # 照新骨架写的（一级标题就是文件名，ADR-0037）没有术语节，专属的词在第一次用到的地方说清。
-        if h1_title(text) == name:
-            plain.append(name)
-            continue
-        body, own = terms_section(text)
-        if not body:
-            no_section.append(name)
-            continue
-        notes = []
-        for t in own:
-            if t not in text.replace(body, "", 1):
-                notes.append(f"    {t:<10}只在术语节里出现，正文没用到")
-        print(f"\n{name}：术语节 {len(own)} 条" + ("（无提示）" if not notes else ""))
-        for line in notes:
-            print(line)
-
-    print("\n── 摘要 ──")
-    print(f"照新骨架写的（没有术语节）：{len(plain)} 份" + (f" → {'、'.join(plain)}" if plain else ""))
-    print(f"旧骨架里没有「术语」节的：{len(no_section)} 份" + (f" → {'、'.join(no_section)}" if no_section else ""))
 
     report_sentences(docs, targets, top)
     report_style(docs, targets)
