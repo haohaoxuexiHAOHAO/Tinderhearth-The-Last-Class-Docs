@@ -19,7 +19,8 @@ last_verified: 2026-12-01
 
 ## 依赖
 
-- `GP-192`：一趟出征的账。
+- 一趟出征的账已落地：代码仓 `rules/Combat/ExpeditionSettlement.cs` 的 `ExpeditionLedger`，记着成了哪一种、用掉几小时、每人扣了几点精力、冒险评级前后各几点、押金多少与退没退。
+  收场那个窗一关，换图那一方结算这一趟，账跟着手上那一趟留到回到基地（代码仓 `src/World/Maps/MapTravel.cs`）；这一屏落地时改成留到它关掉（`FR-39`）。
 - 收场那一下已落地：现在弹的是收场那个窗，只写成了哪一种（代码仓 `rules/UI/BattleScreenText.cs`），打输了先黑屏再弹它（代码仓 `src/World/Combat/BattleStage.cs`），关掉它过回家的加载页。这一屏落地时接在黑屏之后，换掉那个窗还是跟在它后面，落地时定。
 
 ## 验收标准
