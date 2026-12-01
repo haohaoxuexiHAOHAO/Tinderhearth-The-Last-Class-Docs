@@ -76,13 +76,43 @@ LONGLIVED_TYPES = {"system": "系统", "model": "模型"}
 SYSTEM_HOME = "design/"            # type: system 必须直接落在这里
 PROPOSAL_HOME = "design/proposals/"  # type: design 必须落在这里
 
-# 骨架（templates/SYSTEM.md 与 templates/DESIGN.md 是人读的权威源，这两行是它们的
-# 可执行副本 —— 改模板的人要回来改这里，这是承认得起的一处重复：不复制就没有守卫）。
+# 骨架（templates/DESIGN.md 是 DESIGN_SECTIONS 那一行人读的权威源；SYSTEM_SECTIONS 是九节的旧骨架，
+# 权威在 ADR-0019，过渡期还没改过来的系统文档照它判，新骨架在下面）。这几行是它们的可执行副本 ——
+# 改模板的人要回来改这里，这是承认得起的一处重复：不复制就没有守卫。
 # 末尾允许追加以「附录」开头的小节，别的都不许多、不许少、不许换顺序。
 SYSTEM_SECTIONS = ("摘要", "术语", "上游约束", "结构", "接口", "边界与非目标", "理由与取舍", "验收", "下游同步")
 DESIGN_SECTIONS = ("摘要", "背景与动机", "上游约束", "当前事实与证据", "设计",
                    "理由与取舍", "兼容性", "实现与过渡", "边界与非目标", "验收", "下游同步")
 APPENDIX_PREFIX = "附录"
+
+# ── 新骨架（ADR-0037）──────────────────────────────────────────────────
+# 照 desc 的写法：一级标题就是文件名，下面先一段白话，中间一个话题一节，末尾这几节顺序固定。
+# templates/SYSTEM.md 是人读的权威源，这几行是它的可执行副本，理由同上面那段。
+# 过渡期两套并存，每一份整套照一套判：一级标题就是文件名的照新骨架判，否则照上面那九节判。
+# 最后一份改完，旧骨架那一套、术语节判定与「上游约束」那一种钉法一起删（设计仓台账 DOC-168）。
+PLAIN_TAIL = ("和别的系统怎么接", "不做什么", "为什么这样定", "代码在哪")
+# 新骨架的单句上限，照 desc 实测最长那一句定（`python tools/audit_readability.py --desc` 看分布）。
+# 要对齐的是 desc 的读感，所以照 desc 量、不照设计文档量；desc 改长了就回来再量。
+PLAIN_SENTENCE_LIMIT = 80
+# 新骨架每千字最多几处加粗，照 desc 实测的密度放宽一倍多（同一个入口量）：行首小标题够用，满篇加粗过不了。
+PLAIN_BOLD_PER_K = 4
+# 设计仓自造、desc 里一次都没用过的词（同一个入口量）。新骨架的文档不用，后面写换成什么。
+# 引别的文档节名的链接不算：那是那一份的标题，那一份改写时跟着换。
+PLAIN_WORDS = {
+    "读口": "直接写读的是什么",
+    "口径": "写「算法」或「说法」",
+    "承重": "写「最要紧」",
+    "挂载点": "写「接在哪」",
+    "钩子": "写「接在哪」",
+    "量纲": "写「单位」",
+    "反证": "写「反过来的例子」",
+    "载体": "直接写那样东西叫什么",
+    "复述": "别写「不复述」，给一个链接就够",
+    "兑现": "写「做到」",
+    "判据": "写「怎么判」或「看什么」",
+}
+H1_RE = re.compile(r"^# (.+?)\s*$", re.MULTILINE)
+BOLD_PAIR_RE = re.compile(r"\*\*[^*\n]+?\*\*")
 
 # ── 术语（ADR-0019）───────────────────────────────────────────────────
 # 分家的判据是「这个词有几个家」：跨页共用的归共用表，只有一页在用的归那一页的
@@ -553,29 +583,147 @@ def check_genre_home(doc: Doc, rep: Report) -> None:
                               f"若它其实是某个系统的长期契约，改成 `type: system` 并移到 `{SYSTEM_HOME}`")
 
 
+def _after_front_matter(text: str) -> str:
+    m = FRONT_MATTER_RE.match(text)
+    return text[m.end():] if m else text
+
+
+def h1_title(text: str) -> str | None:
+    """一级标题的字；没有一级标题返回 None。文件头里的注释行不算。"""
+    m = H1_RE.search(_after_front_matter(text))
+    return m.group(1).strip() if m else None
+
+
+def is_plain(doc: Doc) -> bool:
+    """这一份照新骨架判吗：长期规格，而且一级标题就是文件名（ADR-0037）。
+
+    按一级标题认、不另加一个文件头字段：新骨架本来就要求一级标题写文件名，旧骨架的一级标题是一句结论，
+    两样不会撞上，所以每一份都只落进一套，而且不用多记一样东西。
+    """
+    return (doc.meta.get("type") in LONGLIVED_TYPES and not doc.is_template
+            and h1_title(doc.text) == Path(doc.rel).stem)
+
+
+def plain_lead(text: str) -> str:
+    """一级标题与第一个二级标题之间那一段；没有一级标题返回空。"""
+    body = _after_front_matter(text)
+    m = H1_RE.search(body)
+    if not m:
+        return ""
+    rest = body[m.end():]
+    nxt = re.search(r"^## ", rest, re.MULTILINE)
+    return (rest if nxt is None else rest[: nxt.start()]).strip()
+
+
 def check_skeleton(doc: Doc, rep: Report) -> None:
     """系统文档与提案各有固定骨架，不许多、不许少、不许换顺序（ADR-0010）。
 
     为什么要判顺序：骨架的价值在于「同一个问题总在同一个位置」—— 顺序一变，读者就得
     每份重新找一遍，而那正是「骨架随意」的样子。末尾可以追加「附录」小节。
+    长期规格照新骨架写的（一级标题就是文件名）另有一套判法，见 `check_plain_skeleton`。
     """
     if doc.is_template:
         return
     t = doc.meta.get("type")
+    if is_plain(doc):
+        check_plain_skeleton(doc, rep)
+        return
     want = SYSTEM_SECTIONS if t in LONGLIVED_TYPES else DESIGN_SECTIONS if t == "design" else None
     if want is None:
         return
     got = [l[3:].strip() for l in doc.text.splitlines() if l.startswith("## ")]
     head, tail = got[: len(want)], got[len(want):]
     if tuple(head) != want:
+        hint = ""
+        if t in LONGLIVED_TYPES:
+            hint = (f"\n        一级标题不是文件名「{Path(doc.rel).stem}」，所以照旧骨架判；"
+                    f"照新骨架写的，一级标题写文件名（templates/SYSTEM.md）")
         rep.fail(doc.rel, f"二级标题不符合骨架（{'SYSTEM' if want is SYSTEM_SECTIONS else 'DESIGN'} 模板）：\n"
                           f"        应为：{' / '.join(want)}\n"
-                          f"        实为：{' / '.join(got) or '（没有二级标题）'}")
+                          f"        实为：{' / '.join(got) or '（没有二级标题）'}{hint}")
         return
     for extra in tail:
         if not extra.startswith(APPENDIX_PREFIX):
             rep.fail(doc.rel, f"骨架之后多了一节「{extra}」；"
                               f"末尾只允许以「{APPENDIX_PREFIX}」开头的小节")
+
+
+def check_plain_skeleton(doc: Doc, rep: Report) -> None:
+    """新骨架（ADR-0037）：先一段白话，中间至少一节话题，末尾那几节顺序固定，之后只许附录。
+
+    为什么末尾写死、中间不写死：话题照这个系统自己的东西分，像 desc 那样一个话题一节；
+    「和谁接、不做什么、为什么这样定、代码在哪」是每次回来都要找的，位置固定才找得快。
+    旧骨架的节名一个都不许出现：一份要么整份改完，要么整份照旧，不许半套。
+    """
+    lead = plain_lead(doc.text)
+    if not any(l.strip() and not l.lstrip().startswith(">") for l in lead.splitlines()):
+        rep.fail(doc.rel, "一级标题下面要先有一段白话：这一页讲什么、规则在 desc 哪几节"
+                          "（引用块不算）—— 见 templates/SYSTEM.md")
+    got = [l[3:].strip() for l in doc.text.splitlines() if l.startswith("## ")]
+    body = list(got)
+    while body and body[-1].startswith(APPENDIX_PREFIX):
+        body.pop()
+    width = len(PLAIN_TAIL)
+    if tuple(body[-width:]) != PLAIN_TAIL:
+        rep.fail(doc.rel, f"末尾那几节不对（新骨架，templates/SYSTEM.md）：\n"
+                          f"        应为：{' / '.join(PLAIN_TAIL)}\n"
+                          f"        实为：{' / '.join(body[-width:]) or '（没有二级标题）'}")
+        return
+    topics = body[:-width]
+    if not topics:
+        rep.fail(doc.rel, "末尾那几节前面至少要有一节话题（像 desc 那样一个话题一节）")
+    for name in topics:
+        if name in SYSTEM_SECTIONS:
+            rep.fail(doc.rel, f"「{name}」是旧骨架的节名 —— 新骨架照话题分节，见 templates/SYSTEM.md")
+        elif name in PLAIN_TAIL:
+            rep.fail(doc.rel, f"「{name}」只许出现在末尾那几节里一次")
+        elif name.startswith(APPENDIX_PREFIX):
+            rep.fail(doc.rel, f"附录「{name}」只许放在末尾那几节之后")
+
+
+def bold_count(text: str) -> int:
+    """加粗了几处；围栏块里的不算。tools/audit_readability.py 也拿这一份量。"""
+    n = 0
+    in_fence = False
+    for raw in text.splitlines():
+        if FENCE_LINE_RE.match(raw):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            n += len(BOLD_PAIR_RE.findall(raw))
+    return n
+
+
+def plain_word_hits(text: str) -> list[tuple[int, str]]:
+    """自造词出现在哪几行，返回 (行号, 词)。围栏块里的、引别的文档节名的链接里的不算。"""
+    hits: list[tuple[int, str]] = []
+    in_fence = False
+    for i, raw in enumerate(text.splitlines(), 1):
+        if FENCE_LINE_RE.match(raw):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        line = MD_LINK_RE.sub(lambda m: "" if SECTION_SEP in m.group(1) else m.group(1), raw)
+        hits.extend((i, w) for w in PLAIN_WORDS if w in line)
+    return hits
+
+
+def check_plain_style(doc: Doc, rep: Report) -> bool:
+    """新骨架的两条写法：加粗不超过上限、不用设计仓自造的那批词（ADR-0037）。返回判没判这一份。
+
+    句长那一条在 `check_sentence_length` 里，同一个切句法，只是上限不同。
+    """
+    if not is_plain(doc):
+        return False
+    n = bold_count(doc.text)
+    limit = len(doc.text) * PLAIN_BOLD_PER_K / 1000
+    if n > limit:
+        rep.fail(doc.rel, f"加粗 {n} 处，这一份 {len(doc.text)} 字最多 {int(limit)} 处"
+                          f"（每千字 {PLAIN_BOLD_PER_K} 处）—— 只留真要先看见的那几处")
+    for line_no, word in plain_word_hits(doc.text):
+        rep.fail(doc.rel, f"L{line_no} 用了设计仓自造的词「{word}」—— {PLAIN_WORDS[word]}")
+    return True
 
 
 def terms_section(text: str) -> tuple[str, list[str]]:
@@ -605,8 +753,10 @@ def check_terms(docs: list[Doc], rep: Report) -> None:
                             f"这一轮**没有执行**")
         return
 
+    # 新骨架没有术语节（ADR-0037）：这一页专属的词在第一次用到的地方说清，所以只判旧骨架那几份。
+    old = [d for d in systems if not is_plain(d)]
     listed = 0
-    for doc in systems:
+    for doc in old:
         body, own = terms_section(doc.text)
         if not body:
             continue                       # 缺这一节由骨架守卫报
@@ -616,7 +766,7 @@ def check_terms(docs: list[Doc], rep: Report) -> None:
             if t not in elsewhere:
                 rep.fail(doc.rel, f"术语节列了「{t}」，但本页正文里一次都没用到它 —— "
                                   f"抄一张与本页无关的表比没有表更误导")
-    rep.note(f"术语覆盖量：{len(systems)} 份长期规格的术语节合计 {listed} 条")
+    rep.note(f"术语覆盖量：{len(old)} 份旧骨架的术语节合计 {listed} 条")
 
 
 def mermaid_blocks(text: str) -> list[tuple[int, list[str], str]]:
@@ -760,10 +910,12 @@ def check_sentence_length(doc: Doc, rep: Report) -> int:
     """
     if doc.meta.get("type") not in LONGLIVED_TYPES or doc.is_template:
         return 0
+    # 照新骨架写的那几份对齐 desc 的读感，上限照 desc 量（ADR-0037、PLAIN_SENTENCE_LIMIT 那段注释）。
+    limit = PLAIN_SENTENCE_LIMIT if is_plain(doc) else SENTENCE_LIMIT
     sentences = prose_sentences(doc.text)
     for line_no, s in sentences:
-        if len(s) > SENTENCE_LIMIT:
-            rep.fail(doc.rel, f"L{line_no} 单句 {len(s)} 字，超过上限 {SENTENCE_LIMIT} —— "
+        if len(s) > limit:
+            rep.fail(doc.rel, f"L{line_no} 单句 {len(s)} 字，超过上限 {limit} —— "
                               f"拆成两句（拆句不得改变这句话的结论）：\n"
                               f"        {s[:60]}…")
     return len(sentences)
@@ -1489,18 +1641,23 @@ def upstream_pins(docs: list[Doc]) -> dict[str, str]:
 
     只钉仓里的文档（ADR-0036）：工作区根 desc 不在仓里、检查器不查它，引 desc 的上游约束
     不钉，所以一个都没钉住也是正常的。
+
+    上游写在哪看骨架：旧骨架写在「上游约束」那一节的列表项里；新骨架写在一级标题下面那一段里
+    （ADR-0037），那一段里每一处「文档 · 节名」都算。
     """
     by_rel = {d.rel: d for d in docs}
     out: dict[str, str] = {}
     for doc in docs:
         if doc.meta.get("type") not in LONGLIVED_TYPES or doc.is_template:
             continue
-        m = UPSTREAM_SECTION_RE.search(doc.text)
-        if not m:
-            continue
-        for line in m.group(1).splitlines():
-            if not line.startswith("- "):
+        if is_plain(doc):
+            lines = plain_lead(doc.text).splitlines()
+        else:
+            m = UPSTREAM_SECTION_RE.search(doc.text)
+            if not m:
                 continue
+            lines = [line for line in m.group(1).splitlines() if line.startswith("- ")]
+        for line in lines:
             for lm in MD_LINK_RE.finditer(line):
                 label, target = lm.group(1), lm.group(2)
                 if target.startswith(("http://", "https://")) or SECTION_SEP not in label:
@@ -1556,10 +1713,10 @@ def check_upstream_pins(docs: list[Doc], rep: Report, repin: bool = False) -> in
                                          f"确认那几处转述与它现在的内容一致之后跑 `--repin`")
         elif old != digest:
             rep.fail(UPSTREAM_PINS.name, f"`{key}` 的内容变过了 —— "
-                                         f"回头核一遍引它的那几处「上游约束」"
-                                         f"（`grep` 那个节名），核完跑 `--repin`")
+                                         f"回头核一遍把它当上游引的那几处（旧骨架在「上游约束」，"
+                                         f"新骨架在开头那一段；`grep` 那个节名），核完跑 `--repin`")
     for key in sorted(set(have) - set(want)):
-        rep.fail(UPSTREAM_PINS.name, f"`{key}` 已经没有任何上游约束引它了 —— "
+        rep.fail(UPSTREAM_PINS.name, f"`{key}` 已经没有任何文档把它当上游引了 —— "
                                      f"跑 `--repin` 把它从指纹里去掉")
     return len(want)
 
@@ -1705,7 +1862,7 @@ def main() -> int:
         return 0
 
     rep = Report()
-    diagrams = labels = sentences = 0
+    diagrams = labels = sentences = plain = 0
     for doc in scope:
         check_front_matter(doc, rep)
         check_links(doc, rep)
@@ -1718,8 +1875,12 @@ def main() -> int:
         diagrams += d
         labels += l
         sentences += check_sentence_length(doc, rep)
+        plain += check_plain_style(doc, rep)
     rep.note(f"图覆盖量：检查 {diagrams} 张 Mermaid 图、{labels} 个标签")
-    rep.note(f"句长覆盖量：量 {sentences} 句正文（上限 {SENTENCE_LIMIT} 字）")
+    rep.note(f"句长覆盖量：量 {sentences} 句正文（旧骨架上限 {SENTENCE_LIMIT} 字，新骨架 {PLAIN_SENTENCE_LIMIT} 字）")
+    longlived = sum(1 for d in all_docs if d.meta.get("type") in LONGLIVED_TYPES and not d.is_template)
+    rep.note(f"新骨架覆盖量：{plain} 份照新骨架判、{longlived - plain} 份还照旧骨架（ADR-0037）；"
+             f"新骨架加粗每千字至多 {PLAIN_BOLD_PER_K} 处，自造词 {len(PLAIN_WORDS)} 个")
     # 下面这几条按定义要看全量：「第二台账」「断号」「入口可达」「共用表里没人用
     # 的词条」都是全库级的事实，只看一部分文件根本查不出来。行尾也一样 —— 被静默
     # 转成 CRLF 的往往正是你以为自己没碰过的文件，而且它覆盖 md 之外的 py。
@@ -1742,7 +1903,7 @@ def main() -> int:
     note_rows = check_ledger_note_length(all_docs, rep)
     rep.note(f"台账备注覆盖量：量 {note_rows} 行域表备注（上限 {LEDGER_NOTE_LIMIT} 字）")
     pinned = check_upstream_pins(all_docs, rep)
-    rep.note(f"上游指纹覆盖量：钉住 {pinned} 个被上游约束引用的仓内文档节（desc 里的不钉）")
+    rep.note(f"上游指纹覆盖量：钉住 {pinned} 个被别的系统文档当上游引的仓内文档节（desc 里的不钉）")
     check_reachable(all_docs, rep)
     check_section_refs(all_docs, rep)
     check_terms(all_docs, rep)
