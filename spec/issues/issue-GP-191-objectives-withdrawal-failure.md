@@ -2,7 +2,7 @@
 type: workdoc
 status: draft
 owner: project
-last_verified: 2026-11-29
+last_verified: 2026-12-01
 ---
 
 # GP-191：目标进度、撤离与失败
@@ -19,7 +19,8 @@ last_verified: 2026-11-29
 
 ## 依赖
 
-- `GP-190`：要先进得了战斗区域。
+- 进出战斗区域已落地：点出发过加载页进这条委托的战斗区域，一场仗结束（胜负那个窗关了）过回家的加载页回到基地，进出在代码仓 `src/World/Maps/MapTravel.cs`。
+  入口那一格（场景根的 `Entrance`）与要清的目标（敌方站位勾的 `Target`）由作者摆，出发前核过至少一个目标、有入口；这一条接着用它们。
 
 ## 验收标准
 
