@@ -20,7 +20,7 @@ last_verified: 2026-11-29
 
 ## 依赖
 
-- `UI-74`：从准备页出发。
+- 准备页已落地：点出发那一刻那一条离开委托板、记下今天出过征，交出这一趟（代码仓 `rules/Combat/ExpeditionPrep.cs` 的 `Expedition`：手上那一条、带了谁、几点出发、几点回来，带了谁照准备页上的先后）。现在只打一行日志（代码仓 `src/World/Maps/CommissionBoardSpot.cs` 的 `OnDepart`），这一条把它接到加载页与战斗区域上。
 
 ## 验收标准
 
