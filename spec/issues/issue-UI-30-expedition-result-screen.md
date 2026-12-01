@@ -2,7 +2,7 @@
 type: workdoc
 status: draft
 owner: project
-last_verified: 2026-11-29
+last_verified: 2026-12-01
 ---
 
 # UI-30：出征结束那一屏
@@ -20,6 +20,7 @@ last_verified: 2026-11-29
 ## 依赖
 
 - `GP-192`：一趟出征的账。
+- 收场那一下已落地：现在弹的是收场那个窗，只写成了哪一种（代码仓 `rules/UI/BattleScreenText.cs`），打输了先黑屏再弹它（代码仓 `src/World/Combat/BattleStage.cs`），关掉它过回家的加载页。这一屏落地时接在黑屏之后，换掉那个窗还是跟在它后面，落地时定。
 
 ## 验收标准
 
