@@ -21,6 +21,7 @@ last_verified: 2026-11-29
 - 委托、押金表与冒险评级已落地（代码仓 `rules/Combat/CommissionBoard.cs` 与 `rules/Combat/CommissionContent.cs`），这一条接着做涨点与扣点。
 - 时刻与精力已落地：往后推几小时调代码仓 `rules/Economy/WorldState.cs` 的 `AdvanceHours`，扣某人几点精力调同一个类的 `SpendEnergy`，这一条只调它们。
 - `GP-191`：一趟怎么结束：成功、撤出关卡还是失败。
+- 今天出过征没有那一格与委托板上那一句已落地（代码仓 `rules/Economy/WorldState.cs` 的 `DepartedToday`，`rules/Combat/CommissionAcceptance.cs`），出发那一刻由 `UI-74` 记下；这一条的「扣过之后今天不能再出征」用例照它判，结算不另记一格。
 
 ## 验收标准
 
