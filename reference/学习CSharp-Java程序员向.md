@@ -254,7 +254,7 @@ C# 的 `switch` **可以当表达式用**（直接返回值），比 Java 传统
 // rules/UI/WorldUILayout.cs：枚举 → 一个数，写成一张表
 public static int HealthBarWidthOf(BodyTier tier) => tier switch
 {
-    BodyTier.Small or BodyTier.Human => UIMetrics.IconLarge,
+    BodyTier.Small or BodyTier.Medium => UIMetrics.IconLarge,
     BodyTier.Large => HudLayout.GaugeBarWidth,
     _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "体型档没报，血条给不出宽"),
 };

@@ -44,6 +44,10 @@ if hasattr(sys.stdout, "reconfigure"):
 ROOT = Path(__file__).resolve().parent.parent
 PARAMS_PATH = ROOT / "design" / "numeric-model-params.json"
 DESIGN_DOC = ROOT / "design" / "数值模型.md"
+# 工作区根 desc：游戏规则与内容的家，不在任何仓里（ADR-0036）。推演只从这里数 C2 的分母。
+TALENT_DESC = ROOT.parent / "desc" / "天赋.md"
+# 一集战斗天赋的标题：「## 战斗 · 物理天赋集」。标题后面带「（只有主角有）」这类说明的，不是所有角色都有。
+TALENT_SET_HEAD_RE = re.compile(r"^## 战斗 · (\S+?天赋集)(.*)$")
 LOG_DIR = ROOT / "logs"
 # 参数路径的写法：小写字母下划线开头，点分。只认这一种，认不出的由 check_doc 报出来。
 PATH_RE = re.compile(r"[a-z_]+(?:\.[a-z_0-9]+)+")
@@ -169,32 +173,38 @@ class Sheet:
     int_: int
     hp: int = 0
     mp: int = 0
-    sp: int = 0
-    patk: float = 0.0
-    matk: float = 0.0
+    probe_phys: float = 0.0
+    probe_magic: float = 0.0
     pdef: float = 0.0
     mdef: float = 0.0
-    crit: float = 0.0
-    atk_speed: float = 0.0
+    pcrit: float = 0.0
+    pcrit_mult: float = 0.0
     p_mitigation: float = 0.0
     m_mitigation: float = 0.0
     effective_hp: float = 0.0
 
-    def power(self, multiplier: float) -> float:
-        """战力＝有效 HP × 输出。**走物理那一路**：普通攻击是物理的，C4 与 C6 也拿普通攻击当探针，
-        三条判据用同一个基准才比得出意义。取大或加权会让战力差变成一个说不清由谁贡献的数。"""
-        dps = self.patk * multiplier * self.atk_speed
-        return self.effective_hp * dps
+    def output(self) -> float:
+        """每回合的期望输出：物理探针打一下，乘期望的暴击倍数。
+
+        **不乘攻速**：一回合只做一件占回合的事（工作区根 desc/战斗规则.md 的「占回合的事」），
+        「每秒打几下」这个量在回合制里不存在。走物理那一路，是因为 C1、C4、C6 都拿物理那一招
+        当探针，三条检查用同一个基准才比得出意义。"""
+        return self.probe_phys * (1.0 + self.pcrit * (self.pcrit_mult - 1.0))
+
+    def power(self) -> float:
+        """战力＝有效 HP × 每回合输出。取大或加权会让战力差变成一个说不清由谁贡献的数。"""
+        return self.effective_hp * self.output()
 
 
 def build_sheet(p: Params, label: str, level: int, attrs: dict[str, int]) -> Sheet:
     s = Sheet(label, level, attrs["str"], attrs["agi"], attrs["vit"], attrs["int"])
     s.hp = round(p("derived.hp_base") + p("derived.hp_per_vit") * s.vit)
     s.mp = round(p("derived.mp_base") + p("derived.mp_per_int") * s.int_)
-    s.sp = round(p("derived.sp_base") + p("derived.sp_per_vit") * s.vit)
-    # 攻防分离：攻分物理（力量）与魔法（智力），防分两份且基底都由体质给。
-    s.patk = p("derived.patk_base") + p("derived.patk_per_str") * s.str_
-    s.matk = p("derived.matk_base") + p("derived.matk_per_int") * s.int_
+    # 攻击不跟属性走、从 100% 起（工作区根 desc/各类公式计算.md 的「属性换算成面板」），属性从
+    # 每一招自己的式子进来。所以这里算的是探针那一招在攻击 100% 时打多少，不是面板上的攻击。
+    s.probe_phys = p("probe_skill.phys_base") + p("probe_skill.phys_per_str") * s.str_
+    s.probe_magic = p("probe_skill.magic_base") + p("probe_skill.magic_per_int") * s.int_
+    # 两份防御的基底都由体质给，共用一个软化分母。
     s.pdef = p("derived.pdef_base") + p("derived.pdef_per_vit") * s.vit
     s.mdef = p("derived.mdef_base") + p("derived.mdef_per_vit") * s.vit
     k = p("derived.def_softening_k")
@@ -202,14 +212,11 @@ def build_sheet(p: Params, label: str, level: int, attrs: dict[str, int]) -> She
     s.m_mitigation = s.mdef / (s.mdef + k)
     # 有效 HP 走物理那一路，与 power() 同一个基准。
     s.effective_hp = s.hp / (1.0 - s.p_mitigation)
-    s.crit = min(p("derived.crit_cap"),
-                 p("derived.crit_base") + p("derived.crit_per_agi") * s.agi)
-    crit_mult = p("derived.crit_multiplier")
-    # 攻速不再随敏捷变，所以它是一个常量基准，敏捷现在只经暴击那一项进入输出。判据在
-    # 工作区根 desc/角色面板.md 的「四项属性」那张表，这里不抄它。
-    # **字段名仍叫 atk_speed**：power() 与 C4 的探针都按「每秒打几下 × 期望倍数」算，
-    # 换名字会让那两处读不出同一个形状。
-    s.atk_speed = p("derived.atk_speed_base") * (1.0 + s.crit * (crit_mult - 1.0))
+    # 暴击分物理与魔法两份（desc 的「暴击」），这里只要物理那一份。真实几率是攻方几率减守方
+    # 暴击避免、再钳在 0–100%；探针不带宝物，暴击避免是 0，只剩钳位那一步。倍率按力量涨的那一份
+    # 还没有值，只取基础那一份 —— C1 因此把力量少算了一截，配对要求在数值模型的尚未给值表。
+    s.pcrit = min(1.0, max(0.0, p("derived.pcrit_base") + p("derived.pcrit_per_agi") * s.agi))
+    s.pcrit_mult = p("derived.pcrit_mult_base")
     return s
 
 
@@ -222,6 +229,42 @@ def spread_points(start: dict[str, int], points: int) -> dict[str, int]:
     return out
 
 
+def combat_talent_sets() -> dict[str, int]:
+    """数 desc/天赋.md 里所有角色都有的那几集战斗天赋，各几个；特殊天赋不花点，不算。
+
+    **分母不抄进参数表。** 天赋是 desc 的内容，desc 写明天赋集与天赋都可以再加；抄一个数进来，
+    desc 加一个天赋它就静默过期。所以每次跑都现数。
+
+    标题带「只有」的那几集不算（教学只有主角有、魔化只有敌人有）：主角天赋更多，比例更低，
+    取学生也有的那几集，检查才不偏松。每集只数标题下面第一张表，也就是那一集的总表；各天赋
+    自己那张等级表不数。一集都没数到、或某一集数到 0 个，判失败：那是 desc 的写法变了，
+    这里要跟着改，不许悄悄把分母当成别的数。
+    """
+    if not TALENT_DESC.is_file():
+        raise ParamError(f"找不到 {TALENT_DESC}，C2 的分母要从它数")
+    lines = TALENT_DESC.read_text(encoding="utf-8-sig").splitlines()
+    sets: dict[str, int] = {}
+    i = 0
+    while i < len(lines):
+        m = TALENT_SET_HEAD_RE.match(lines[i])
+        i += 1
+        if not m or "只有" in m.group(2):
+            continue
+        while i < len(lines) and not lines[i].startswith(("|", "#")):
+            i += 1                              # 跳到这一节的第一张表
+        rows = 0
+        while i < len(lines) and lines[i].startswith("|"):
+            cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+            if cells and cells[0].isdigit() and not any("特殊天赋" in c for c in cells):
+                rows += 1                       # 表头与分隔线的第一格不是数字，不算
+            i += 1
+        sets[m.group(1)] = rows
+    if not sets or not all(sets.values()):
+        raise ParamError(f"desc/天赋.md 里没数清所有角色都有的战斗天赋集（数到 {sets}）"
+                         f"—— 标题或总表的写法变了，改 TALENT_SET_HEAD_RE 或这个函数")
+    return sets
+
+
 def analyse_attributes(p: Params) -> dict:
     cap = p("attributes.level_cap")
     per = p("attributes.attr_points_per_level")
@@ -230,102 +273,72 @@ def analyse_attributes(p: Params) -> dict:
 
     lv1 = build_sheet(p, "主角 1 级", 1, start)
     lvmax = build_sheet(p, f"主角 {cap} 级", cap, maxed)
-    ml = p("move_multipliers.protagonist_light")
-    gap = derive("战力差", lvmax.power(ml) / lv1.power(ml))
+    gap = derive("战力差", lvmax.power() / lv1.power())
     lo, hi = p("meta.power_gap_target")
     check("C1", f"战力差落在 {lo}–{hi} 倍",
           lo <= gap <= hi,
           f"满级 ÷ 1 级 = {gap:.2f} 倍"
           f"（有效 HP {lv1.effective_hp:.0f}→{lvmax.effective_hp:.0f}，"
-          f"物理攻击 {lv1.patk:.1f}→{lvmax.patk:.1f}）",
-          "derived.hp_per_vit / derived.patk_per_str / attributes.level_cap")
+          f"物理探针 {lv1.probe_phys:.1f}→{lvmax.probe_phys:.1f}，"
+          f"物理暴击几率 {lv1.pcrit:.1%}→{lvmax.pcrit:.1%}）",
+          "derived.hp_per_vit / probe_skill.phys_per_str / attributes.level_cap")
 
     # 量级自检：HP 三位数、单次伤害两位数（对同级对手）。
-    # **两路都量**：物理走 patk 对 pdef，魔法走 matk 对 mdef。魔法那一路借用同一个倍率当
-    # 探针 —— 它只量量级，不代表某个真技能（真技能的倍率是技能字段，归 GP-31）。
-    def hit(atk: float, mitigation: float, mult: float) -> float:
-        return max(1.0, atk * mult * (1.0 - mitigation))
+    # **两路都量**：物理探针对 pdef，魔法探针对 mdef。探针只量量级，不代表某一招真技能
+    # （真招的式子写在每一招上，归 GP-31）。按不暴击的数量：瞄准时显示的也是不暴击时的数
+    # （工作区根 desc/战斗规则.md 的「画面上一直显示的」）。
+    def hit(dmg: float, mitigation: float) -> float:
+        return max(1.0, dmg * (1.0 - mitigation))
 
     student_start = dict(p("attributes.start_student"))
     st1 = build_sheet(p, "学生 1 级", 1, student_start)
     stmax = build_sheet(p, "满级学生", cap, spread_points(student_start, (cap - 1) * per))
-    pdmg_lv1 = hit(lv1.patk, st1.p_mitigation, ml)
-    pdmg_max = hit(lvmax.patk, stmax.p_mitigation, ml)
-    mdmg_lv1 = hit(lv1.matk, st1.m_mitigation, ml)
-    mdmg_max = hit(lvmax.matk, stmax.m_mitigation, ml)
+    pdmg_lv1 = hit(lv1.probe_phys, st1.p_mitigation)
+    pdmg_max = hit(lvmax.probe_phys, stmax.p_mitigation)
+    mdmg_lv1 = hit(lv1.probe_magic, st1.m_mitigation)
+    mdmg_max = hit(lvmax.probe_magic, stmax.m_mitigation)
     check("C6", "量级：HP 三位数、物理与魔法的代表性单次伤害都两位数",
           100 <= lv1.hp <= 999 and 100 <= lvmax.hp <= 999
           and all(10 <= d <= 99 for d in (pdmg_lv1, pdmg_max, mdmg_lv1, mdmg_max)),
           f"HP {lv1.hp}→{lvmax.hp}；物理 {pdmg_lv1:.1f}→{pdmg_max:.1f}；"
           f"魔法 {mdmg_lv1:.1f}→{mdmg_max:.1f}",
-          "derived.hp_base / derived.patk_per_str / derived.matk_per_int / move_multipliers")
+          "derived.hp_base / probe_skill.phys_per_str / probe_skill.magic_per_int")
 
     # 主角伤害必须显著低于学生（工作区根 desc/人物.md 的「烬」：他造成的伤害低，队伍的伤害来自学生）。
     #
-    # **量测点在状态上，不在倍率上。** 倍率表里主角与学生同名招式同值，削弱全部由
-    # 「薪火相传」那条永久状态承担。量倍率之比会漏掉状态那一层 —— 而漏掉的那一层正是
-    # 全部削弱，于是判据会一直报通过、实际比值却是另一个数。
-    #
-    # 这条判两件事，因为「削弱只有一个来源」要这两件同时成立：
-    #   ① 同名招式两边同值 —— 不然倍率与状态各削一次，就是削两次；
-    #   ② 状态在场时的实际输出比 ≤ 0.5 —— 削得够，教练定位才不只存在于文档里。
-    # 只判 ② 挡不住 ①：再压低主角的倍率只会让比值更小，② 照样通过。
-    sl = p("move_multipliers.student_light")
-    same_mult = ml == sl
+    # **量测点在「年迈体衰」上。** 那是特殊天赋「薪火相传」给主角的一项，物理攻击与魔法攻击
+    # 各 −90%（工作区根 desc/天赋.md）。主角与学生用同一招探针，所以削弱只有这一个来源；
+    # 学生那一侧不改输出、只加击杀经验，不进这一条。
     self_f = p("flame_passed_on.protagonist_output_factor")
-    ally_f = p("flame_passed_on.student_output_factor")
-
-    def output(sheet: Sheet, mult: float, factor: float) -> float:
-        """「薪火相传」在场时的实际输出。普通攻击当探针，与 C1、C6 同一个基准。"""
-        return sheet.patk * mult * sheet.atk_speed * factor
 
     # 两端各判一次：主角起步四项都比学生高一点，所以两端的比值不一样，只量一端会漏掉另一端。
-    pro_lv1, stu_lv1 = output(lv1, ml, self_f), output(st1, sl, ally_f)
-    pro_max, stu_max = output(lvmax, ml, self_f), output(stmax, sl, ally_f)
+    pro_lv1, stu_lv1 = lv1.output() * self_f, st1.output()
+    pro_max, stu_max = lvmax.output() * self_f, stmax.output()
     ratio_lv1 = derive("薪火相传下输出比1级", pro_lv1 / stu_lv1)
     ratio_max = derive("薪火相传下输出比满级", pro_max / stu_max)
     check("C4", "「薪火相传」在场时主角实际输出显著低于学生（比值 ≤ 0.5，两端各判）",
-          same_mult and ratio_lv1 <= 0.5 and ratio_max <= 0.5,
-          f"倍率两边{'同值' if same_mult else '**不同值，削弱有两个来源**'}"
-          f"（轻攻击 {ml}／{sl}）；"
-          f"状态 ×{self_f} 对 ×{ally_f}；"
+          ratio_lv1 <= 0.5 and ratio_max <= 0.5,
+          f"主角 ×{self_f}，学生不改输出；"
           f"1 级 {pro_lv1:.1f} ÷ {stu_lv1:.1f} = {ratio_lv1:.2f}，"
           f"满级 {pro_max:.1f} ÷ {stu_max:.1f} = {ratio_max:.2f}",
-          "flame_passed_on.protagonist_output_factor / "
-          "flame_passed_on.student_output_factor / move_multipliers")
+          "flame_passed_on.protagonist_output_factor / probe_skill")
 
-    # 天赋点总量必须显著少于节点数。
-    nodes = p("growth.talent_nodes_total")
-    pts = p("growth.talent_points_cap")
-    from_lv = p("growth.talent_points_from_levels")
-    from_tr = p("growth.talent_points_from_training")
-    check("C2", "天赋点总量显著少于节点数（比例 ≤ 0.6）",
-          pts / nodes <= 0.6 and from_lv + from_tr == pts and from_tr > from_lv,
-          f"{pts} ÷ {nodes} = {pts / nodes:.2f}；来源 升级 {from_lv} + 训练 {from_tr}"
-          f"（训练是主要来源）",
-          "growth.talent_points_cap / growth.talent_points_from_training")
-
-    # 两份精准回报的回蓝都不得高于进攻回蓝，而闪避那份还要低于防御那份。
+    # 战斗天赋点总量必须显著少于天赋数。战斗天赋点只随升级来，训练不给（工作区根 desc/天赋.md
+    # 的「规则」）。经营那一半判不到：经营技能每升一档给几点，desc 写待定。
     #
-    # 这条判两件，因为它管的是一条约束加一个顺序：
-    #   ① 两份精准回报都不高于进攻回蓝 —— 原先只量了防御那一份，扩到闪避**不是新约束**，
-    #      是把同一条量到对的地方（与 C4 换量测点同一形状）；
-    #   ② 闪避那份不高于防御那份 —— 闪避天生多了位移与穿多段的无敌，回报等同就让精准
-    #      防御那套设计冗余。不判的话这个顺序只是一句散文。
-    atk_mp = derive("进攻回蓝MP每秒",
-                    p("resources.mp_per_light_hit") * p("resources.light_hits_per_second"))
-    guard_mp = derive("精准防御回蓝MP每秒",
-                      p("resources.perfect_guard_mp")
-                      * p("resources.perfect_guard_opportunities_per_second"))
-    dodge_mp = derive("精准闪避回蓝MP每秒",
-                      p("resources.perfect_dodge_mp")
-                      * p("resources.perfect_dodge_opportunities_per_second"))
-    check("C3", "两份精准回报的回蓝都不高于进攻回蓝，且闪避那份不高于防御那份",
-          guard_mp <= atk_mp and dodge_mp <= atk_mp and dodge_mp <= guard_mp,
-          f"进攻 {atk_mp:.2f} MP/s，精准防御 {guard_mp:.2f} MP/s，"
-          f"精准闪避 {dodge_mp:.2f} MP/s",
-          "resources.perfect_guard_mp / resources.perfect_dodge_mp / "
-          "resources.perfect_dodge_opportunities_per_second")
+    # **升到满级给几点，按多算的那一种数**：每到 lv_per_pt 的倍数级给一点。「每升 5 级」也读得成
+    # 从 1 级起每升满 5 级，那样少一点；C2 是上界，多算只会更严。
+    lv_per_pt = p("growth.levels_per_combat_talent_point")
+    pts = cap // lv_per_pt
+    sets = combat_talent_sets()
+    talents = sum(sets.values())
+    check("C2", "战斗天赋点总量显著少于所有角色都有的战斗天赋数（比例 ≤ 0.6）",
+          pts / talents <= 0.6,
+          f"满级 {cap} 级、每 {lv_per_pt} 级一点 = {pts} 点；"
+          f"desc/天赋.md 里所有角色都有的那几集共 {talents} 个"
+          f"（{'、'.join(f'{k} {v}' for k, v in sets.items())}，特殊天赋不算）；"
+          f"{pts} ÷ {talents} = {pts / talents:.2f}",
+          "growth.levels_per_combat_talent_point；分母是 desc/天赋.md 里那几集的天赋数")
 
     # 训练经验必须明显低于出征。
     sortie_exp = p("growth.exp_per_sortie_low")
@@ -370,7 +383,7 @@ class SimResult:
 
 
 def vigor_limit(p: Params, vit: int) -> int:
-    """经营侧的当日预算上限（精力条）。与战斗侧的体力条是两条不共用的资源。
+    """当日一切行动共用的预算上限（精力条）。战斗里每回合花的是行动力，那是另一个量。
 
     住宿等级从参数表读，不写死在代码里 —— 它是推演的一条假设，藏在函数默认值里
     就看不见了，而看不见的假设正是「参数缺失不许静默补齐」要防的东西。"""
@@ -781,9 +794,6 @@ DOC_CLAIMS: tuple[tuple[str, str, str, int], ...] = (
     ("C4 的 1 级实测比",      r"当前实测：1 级 ([\d.]+) 倍",            "薪火相传下输出比1级",   2),
     ("C4 的满级实测比",       r"当前实测：1 级 [\d.]+ 倍，满级 ([\d.]+) 倍",
                                                                         "薪火相传下输出比满级",  2),
-    ("进攻回蓝效率",          r"当前是进攻 ([\d.]+) MP/s",              "进攻回蓝MP每秒",    2),
-    ("精准防御回蓝效率",      r"精准防御 ([\d.]+) MP/s",                "精准防御回蓝MP每秒", 2),
-    ("精准闪避回蓝效率",      r"精准闪避 ([\d.]+) MP/s",                "精准闪避回蓝MP每秒", 2),
     ("C12 的经营出征收入比",  r"当前实测比 ([\d.]+)",                   "经营出征收入比",     2),
     ("第一次收获在第几天",    r"第一次收获在第 (\d+) 天",               "第一次收获天",      0),
     ("收获时的缓冲天数",      r"= ([\d.]+) 天缓冲",                     "收获时缓冲天数",    2),
@@ -838,7 +848,7 @@ def check_doc(p: Params) -> int:
     做第二次的事，所以做成判定。
 
     **为什么要核值，不只核路径。** 设计文件写着「值不在本页」，但它的表格实际上把一批值抄
-    在了路径旁边（等级上限、债务本金、委托报酬、招式倍率……）—— 那是可读性要的，不抄的话
+    在了路径旁边（等级上限、债务本金、委托报酬、探针那一招……）—— 那是可读性要的，不抄的话
     读者得开着 JSON 才看得懂公式。代价是同一个数有两个家，而改 JSON 忘了改正文**不报错**。
     核值把这个代价收掉：抄可以，抄错不行。
     """
@@ -1008,9 +1018,9 @@ def main() -> int:
 
         sheets = analyse_attributes(p)
         say(f"[..]   属性派生：{sheets['lv1'].label} HP {sheets['lv1'].hp}／"
-            f"物攻 {sheets['lv1'].patk:.1f}／魔攻 {sheets['lv1'].matk:.1f}；"
+            f"物理探针 {sheets['lv1'].probe_phys:.1f}／魔法探针 {sheets['lv1'].probe_magic:.1f}；"
             f"{sheets['lvmax'].label} HP {sheets['lvmax'].hp}／"
-            f"物攻 {sheets['lvmax'].patk:.1f}／魔攻 {sheets['lvmax'].matk:.1f}")
+            f"物理探针 {sheets['lvmax'].probe_phys:.1f}／魔法探针 {sheets['lvmax'].probe_magic:.1f}")
 
         names = [args.plan] if args.plan else list(p("week_plan.plans").keys())
         sims = {n: simulate(p, n) for n in names}
