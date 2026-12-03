@@ -1278,6 +1278,53 @@ def check_ledger_status_words(docs: list[Doc], rep: Report) -> int:
     return checked
 
 
+# ── 决策索引的状态格（DOC-162）────────────────────────────────────
+DECISIONS_INDEX_REL = "decisions/README.md"
+# ADR 文件头的 status 对索引状态格的开头。**这张对照只写在这里**。只比开头，因为那一格是写给人读的，
+# 后面可以接「一部分已被取代」这类补充。
+ADR_STATUS_CELL = {"accepted": "已接受", "superseded": "已被", "proposed": "待确认"}
+ADR_INDEX_ROW_RE = re.compile(r"^\|\s*\[(ADR-\d{4})\]\([^)]*\)\s*\|\s*([^|]*?)\s*\|", re.MULTILINE)
+
+
+def check_decision_index_status(docs: list[Doc], rep: Report) -> int:
+    """决策索引每一行状态格的开头与那份 ADR 文件头的 `status` 对得上，两边一一对应（`DOC-162`）。
+
+    **为什么要它**：索引按前缀算冻结件，别的守卫都跳过它，所以两边对不上查不出来。实测出过一处：
+    ADR-0026 文件头是 `accepted`、索引写着「待确认」，照索引读的人会以为那条还没定。一份新 ADR
+    没进索引、或者索引里一行指的 ADR 已经不在，也一样查不出来，所以两个方向一起判。
+    返回核过的行数；一行都没解析出来判失败。
+    """
+    index = next((d for d in docs if d.rel == DECISIONS_INDEX_REL), None)
+    if index is None:
+        rep.fail(DECISIONS_INDEX_REL, "决策索引不在，状态格这一条**没有执行**")
+        return 0
+    adrs = {d.path.name[:8]: d for d in docs if d.rel.startswith("decisions/ADR-")}
+    seen: set[str] = set()
+    for m in ADR_INDEX_ROW_RE.finditer(index.text):
+        adr_id, cell = m.group(1), m.group(2)
+        seen.add(adr_id)
+        line_no = index.text[: m.start()].count("\n") + 1
+        doc = adrs.get(adr_id)
+        if doc is None:
+            rep.fail(DECISIONS_INDEX_REL, f"L{line_no} `{adr_id}` 在索引里有一行，decisions/ 下却没有这份 ADR")
+            continue
+        status = doc.meta.get("status", "")
+        want = ADR_STATUS_CELL.get(status)
+        if want is None:
+            rep.fail(doc.rel, f"文件头 status 是「{status}」，决策索引那一格不知道该写什么"
+                              f"（认得的是 {'、'.join(ADR_STATUS_CELL)}）")
+        elif not cell.startswith(want):
+            rep.fail(DECISIONS_INDEX_REL, f"L{line_no} `{adr_id}` 状态格写的是「{cell[:12]}」，而那份文件头是"
+                                          f" {status} —— 这一格要以「{want}」开头")
+    for adr_id, doc in sorted(adrs.items()):
+        if adr_id not in seen:
+            rep.fail(DECISIONS_INDEX_REL, f"`{adr_id}`（{doc.rel}）没有进索引 —— 新的 ADR 要在索引里加一行")
+    if not seen:
+        rep.fail(DECISIONS_INDEX_REL, "索引里一行 ADR 都没解析出来，状态格这一条**没有执行**（不是通过）"
+                                      "—— 那张表的形状变了")
+    return len(seen)
+
+
 # ── 代码仓 C# 里的编号（ENG-33）──────────────────────────────────
 # 规矩的家在代码仓 `CONVENTIONS.md` 的「注释与文档」：编号只许写成「设计仓台账」加编号、
 # 说「这一样还没做、归哪一条」；ADR 只许写成 `decisions/` 下那份的文件名。
@@ -1863,6 +1910,8 @@ def main() -> int:
     rep.note(f"卡点覆盖量：核了 {blocker_cells} 格「卡在」（只判还开着的行）")
     status_rows = check_ledger_status_words(all_docs, rep)
     rep.note(f"状态词覆盖量：核了 {status_rows} 行域表备注的开头")
+    adr_rows = check_decision_index_status(all_docs, rep)
+    rep.note(f"决策索引覆盖量：核了 {adr_rows} 行状态格与各份 ADR 的文件头")
     code_files, code_ids = check_code_comment_ids(all_docs, rep)
     rep.note(f"代码注释编号覆盖量：扫了代码仓 {code_files} 个 C# 文件，核了 {code_ids} 处编号")
     settlement_steps = check_settlement_steps(all_docs, rep)
