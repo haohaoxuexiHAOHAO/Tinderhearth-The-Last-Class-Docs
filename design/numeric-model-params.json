@@ -71,7 +71,6 @@
     "exp_curve_exponent": 1.25,
     "levels_per_combat_talent_point": 5,
     "exp_per_sortie_low": 60,
-    "exp_per_training_day": 12,
     "benched_exp_ratio": 0.4,
     "skill_use_value_per_hit": 1,
     "skill_use_value_tiers": [40, 120, 260]
@@ -87,7 +86,7 @@
     "train_session": { "hours": 2.0, "vigor": 12 },
     "sortie_gather": { "hours": 4.0, "vigor": 25 },
     "sortie_clear": { "hours": 5.0, "vigor": 30 },
-    "sortie_escort": { "hours": 6.0, "vigor": 35 }
+    "sortie_explore": { "hours": 6.0, "vigor": 35 }
   },
 
   "assignments": {
@@ -123,8 +122,8 @@
     "debt_first_season_free": true,
     "food_per_person_per_day": 1,
     "food_buy_copper": 600,
-    "mission_reward_copper": { "gather": 2500, "clear": 3500, "escort": 4500 },
-    "mission_loot_expected_copper": { "gather": 1800, "clear": 2200, "escort": 2600 },
+    "mission_reward_copper": { "gather": 2500, "clear": 3500, "explore": 4500 },
+    "mission_loot_expected_copper": { "gather": 1800, "clear": 2200, "explore": 2600 },
     "treatment_fast_copper": 4000,
     "treatment_fast_days": 1,
     "treatment_slow_days": 4,
@@ -170,16 +169,16 @@
         { "day": 3, "protagonist": ["water_plot", "sortie_clear", "read_skillbook_segment"], "assignments": { "s1": "planting", "s2": "training" } },
         { "day": 4, "protagonist": ["water_plot", "sortie_gather"], "assignments": { "s1": "planting", "s2": "crafting" } },
         { "day": 5, "protagonist": ["water_plot", "sortie_clear"], "sow": { "速生叶菜": 8 }, "assignments": { "s1": "planting", "s2": "reading" } },
-        { "day": 6, "protagonist": ["water_plot", "sortie_escort"], "assignments": { "s1": "planting", "s2": "training" } },
+        { "day": 6, "protagonist": ["water_plot", "sortie_explore"], "assignments": { "s1": "planting", "s2": "training" } },
         { "day": 7, "protagonist": ["water_plot", "sortie_clear", "craft_batch"], "assignments": { "s1": "planting", "s2": "crafting" } }
       ],
       "重出征": [
         { "day": 1, "protagonist": ["tend_plot_self", "sortie_gather"], "sow": { "速生叶菜": 12 }, "assignments": { "s1": "planting", "s2": "planting" } },
         { "day": 2, "protagonist": ["water_plot", "sortie_clear"], "assignments": { "s1": "planting", "s2": "crafting" } },
         { "day": 3, "protagonist": ["water_plot", "sortie_clear"], "assignments": { "s1": "planting", "s2": "training" } },
-        { "day": 4, "protagonist": ["water_plot", "sortie_escort"], "assignments": { "s1": "planting", "s2": "crafting" } },
+        { "day": 4, "protagonist": ["water_plot", "sortie_explore"], "assignments": { "s1": "planting", "s2": "crafting" } },
         { "day": 5, "protagonist": ["water_plot", "sortie_clear"], "sow": { "速生叶菜": 12 }, "assignments": { "s1": "planting", "s2": "reading" } },
-        { "day": 6, "protagonist": ["water_plot", "sortie_escort"], "assignments": { "s1": "planting", "s2": "training" } },
+        { "day": 6, "protagonist": ["water_plot", "sortie_explore"], "assignments": { "s1": "planting", "s2": "training" } },
         { "day": 7, "protagonist": ["water_plot", "sortie_clear"], "assignments": { "s1": "planting", "s2": "crafting" } }
       ]
     }

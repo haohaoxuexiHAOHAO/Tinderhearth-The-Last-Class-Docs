@@ -340,13 +340,15 @@ def analyse_attributes(p: Params) -> dict:
           f"{pts} ÷ {talents} = {pts / talents:.2f}",
           "growth.levels_per_combat_talent_point；分母是 desc/天赋.md 里那几集的天赋数")
 
-    # 训练经验必须明显低于出征。
+    # 训练的好处必须远低于出征（工作区根 desc/经营规则.md 的「训练与出征的分工」）。训练不直接给角色经验，
+    # 只挂一层「训练充分」让下一趟的击杀经验多一点（desc/各类公式计算.md 的「经验」），要出征才拿得到，
+    # 比它永远成立；所以比的是战斗天赋经验（desc/天赋.md 的「规则」）。两边的值都还没有，先等值未判。
     sortie_exp = p("growth.exp_per_sortie_low")
-    train_exp = p("growth.exp_per_training_day")
-    check("C5", "训练经验明显低于出征（≤ 1/3）",
-          train_exp <= sortie_exp / 3,
-          f"训练 {train_exp}／出征 {sortie_exp} = {train_exp / sortie_exp:.2f}",
-          "growth.exp_per_training_day")
+    check_pending(
+        "C5", "训练一天给的战斗天赋经验不超过一趟低难度出征给的 1/3",
+        "训练每天给的上限与一趟出征给的（成功那一份加战斗里触发的那一份）都还没有值；"
+        "角色经验那一半不比：训练不直接给，只让下一趟的击杀经验多一点",
+        "数值模型的尚未给值表「天赋那一组」那一行")
 
     base = p("growth.exp_curve_base")
     expo = p("growth.exp_curve_exponent")
@@ -540,7 +542,7 @@ def check_premises(p: Params, sims: dict[str, SimResult], sheets: dict) -> None:
     # P4：一次低难度委托的报酬 ÷ 时间与精力消耗
     lines = []
     ok4 = True
-    for kind in ("gather", "clear", "escort"):
+    for kind in ("gather", "clear", "explore"):
         a = p(f"actions.sortie_{kind}")
         reward = p(f"economy.mission_reward_copper.{kind}")
         loot = p(f"economy.mission_loot_expected_copper.{kind}")
@@ -889,7 +891,7 @@ def check_doc_values(p: Params, text: str) -> int:
     形状决定判不判得了，三档都自报出来：
 
     - **标量**：值必须出现在该行 —— 这是主力，覆盖等级上限、本金、利率、倍率这一批。
-    - **扁平字典**：每个值都必须出现（`采集 25 / 清理 35 / 护卫 45` 是逐项抄的）。
+    - **扁平字典**：每个值都必须出现（`采集 25 / 清理 35 / 探索 45` 是逐项抄的）。
     - **列表与嵌套结构**：不判。文档按档位或按名只引其中一项（背包那一串只提第一级），
       逐个要求会误报。**它们被列出来，不是静默跳过** —— 要把它们纳入判定，得先让
       文档改引具体叶子路径，而那要 PATH_RE 支持中文键。
@@ -1084,8 +1086,8 @@ def main() -> int:
     elif pending_tags:
         say(f"[OK] 判得到的那几条都成立，正文与算出来的量也一致；"
             f"**另有 {len(pending_tags)} 条{PENDING_MARK}（{'、'.join(pending_tags)}），"
-            f"它们不是通过** —— 要判它们得先给各渠道的产量与耗时"
-            f"（数值模型的尚未给值表）")
+            f"它们不是通过** —— 各缺哪批值写在上面各自那一条的「要判它先给这些值」里，"
+            f"都登记在数值模型的尚未给值表")
     else:
         say("[OK] 全部数值前提与附加约束都成立，正文与算出来的量也一致")
     say(f"日志 {flush_log().relative_to(ROOT)}")
