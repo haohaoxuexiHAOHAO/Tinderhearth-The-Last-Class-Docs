@@ -226,6 +226,9 @@ LEDGER_ROW_RE = re.compile(
 # 状态词表的家在台账那一页「状态词」那一节（`DOC-98`）。**这里只需要「哪个算关闭」**，
 # 所以只钉这一个词；别的值都表示还开着，多钉一个就是又给那张表开一个家。
 STATUS_CLOSED = "已完成"
+# 判「每一行都以状态词开头」时，词从那一节那张表的第一列现读（那一格整格加粗），不在这里抄。
+STATUS_SECTION = "状态词"
+STATUS_WORD_RE = re.compile(r"^\|\s*\*\*([^*|]+)\*\*\s*\|", re.MULTILINE)
 # 上游指纹那一份。
 UPSTREAM_PINS = ROOT / "tools" / "upstream-pins.json"
 # 台账单行备注的字数上限。**这个数只写在这里**，台账与技能文件都不复述它。
@@ -1236,6 +1239,45 @@ def check_ledger_blockers(docs: list[Doc], rep: Report) -> int:
     return checked
 
 
+def check_ledger_status_words(docs: list[Doc], rep: Report) -> int:
+    """域表里每一行备注都以状态词表里的一个词开头（台账「状态词」那一节写明的规矩）。
+
+    **为什么要它**：「这个编号还开着吗」只从这一格读得出来（`closed_issue_ids`），而那一节
+    写明「取值互斥且穷尽，不许自造第六个」却没有东西判。实测漏过一行：`GP-89` 的备注以
+    一句进度描述开头、没有状态词，检查器照样 0 FAIL。没有状态词或自造一个词的行，关闭
+    判定一律当成还开着，而谁也看不出它其实是什么状态。
+
+    **词从台账那一节现读**，不在这里抄一份：抄了就是那张表的第二个家。`STATUS_CLOSED`
+    是唯一钉在代码里的词，所以顺带核它还在那张表里 —— 表改了「已完成」的说法而这里没跟，
+    关闭判定会静默失效。返回核过的行数；一个词或一行都没解析出来判失败。
+    """
+    ledger = next((d for d in docs if d.rel == LEDGER_REL), None)
+    if ledger is None:
+        return 0                    # check_single_ledger 已经报过缺失
+    words = [w.strip() for w in STATUS_WORD_RE.findall(heading_body(ledger.text, STATUS_SECTION) or "")]
+    if not words:
+        rep.fail(LEDGER_REL, f"「{STATUS_SECTION}」那一节的表里一个词都没解析出来，状态词这一条"
+                             f"**没有执行**（不是通过）—— 那一节的标题或那张表的形状变了")
+        return 0
+    if STATUS_CLOSED not in words:
+        rep.fail(LEDGER_REL, f"「{STATUS_SECTION}」那张表里没有「{STATUS_CLOSED}」—— 关闭判定按这个词"
+                             f"认做完的行，表改了说法就要连着改 STATUS_CLOSED")
+    open_part = ledger.text.split(CLOSED_HEADING)[0]
+    checked = 0
+    for m in LEDGER_ROW_RE.finditer(open_part):
+        checked += 1
+        note = m.group(2).strip().lstrip("*").strip()
+        if any(note.startswith(w) for w in words):
+            continue
+        line_no = open_part[: m.start()].count("\n") + 1
+        rep.fail(LEDGER_REL, f"L{line_no} `{m.group(1)}` 的备注开头不是状态词"
+                             f"（{'、'.join(words)} 之一）：「{note[:16]}…」—— 状态词写在最前面")
+    if not checked:
+        rep.fail(LEDGER_REL, "一行域表都没解析出来，状态词这一条**没有执行**（不是通过）"
+                             "—— 域表的行形状变了")
+    return checked
+
+
 # ── 代码仓 C# 里的编号（ENG-33）──────────────────────────────────
 # 规矩的家在代码仓 `CONVENTIONS.md` 的「注释与文档」：编号只许写成「设计仓台账」加编号、
 # 说「这一样还没做、归哪一条」；ADR 只许写成 `decisions/` 下那份的文件名。
@@ -1819,6 +1861,8 @@ def main() -> int:
     rep.note(f"内容规模基准覆盖量：核了 {baseline_rows} 行的「谁在等它」")
     blocker_cells = check_ledger_blockers(all_docs, rep)
     rep.note(f"卡点覆盖量：核了 {blocker_cells} 格「卡在」（只判还开着的行）")
+    status_rows = check_ledger_status_words(all_docs, rep)
+    rep.note(f"状态词覆盖量：核了 {status_rows} 行域表备注的开头")
     code_files, code_ids = check_code_comment_ids(all_docs, rep)
     rep.note(f"代码注释编号覆盖量：扫了代码仓 {code_files} 个 C# 文件，核了 {code_ids} 处编号")
     settlement_steps = check_settlement_steps(all_docs, rep)
