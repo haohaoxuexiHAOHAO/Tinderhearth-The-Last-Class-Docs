@@ -177,10 +177,14 @@ NUMBERED_LIST_RE = re.compile(r"^\s*1\.\s", re.MULTILINE)
 SELF_COUNT_RE = re.compile(r"(两|三|四|五|六|七|八|九|十|\d+)\s*(条|项|步|类|处|份|个|节|种|块|层)")
 CN_NUM = {"两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 LIST_ITEM_RE = re.compile(r"^(?:[-*]|\d+\.)\s")
-# 反引号里看起来像仓库内文件的路径。两个仓都找，因为文档会同时引两边的工具。
+# 反引号里看起来像仓库内文件的路径。两个仓与工作区根 desc 都找，因为文档会同时引两边的工具与 desc。
+# 路径里允许中文（设计仓的文档大多是中文名）；带 `<slug>`、`*` 这类占位的不算路径，字符集把它们挡在外面。
 CODE_PATH_RE = re.compile(
-    r"`((?:rules|src|tests|tools|scenes|assets|config|data|content)/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")
+    r"`((?:rules|src|tests|tools|scenes|assets|config|data|content"
+    r"|design|production|reference|spec|decisions|templates|desc)/[^`\s<>*{}|]+\.[A-Za-z0-9]+)`")
 CODE_REPO = ROOT.parent / "Tinderhearth-The-Last-Class"
+# 反引号里点的系统文档名（`界面系统`、`数值模型`）。名字的家是 design/ 下那份文件的文件名。
+DOC_NAME_RE = re.compile(r"`([^`/\s]{1,20}(?:系统|模型))`")
 # 冻结的体裁不判引用纪律：已接受的 ADR 描述的是当时的事实，按规则不许用今天的
 # 路径改写它们（WORKFLOW §4）；模板里的路径与名字是占位。
 FROZEN_PREFIXES = ("decisions/", "templates/")
@@ -1015,16 +1019,44 @@ def check_code_paths(doc: Doc, rep: Report) -> None:
     两个仓都找，因为文档会同时引设计仓的 `tools/` 与代码仓的 `rules/`。实测起因：
     随 `ADR-0009` 删掉的 `tools/check_scaling.py`、`tools/import_role_sheets.py` 与
     `tools/selfcheck_docs_guard.py` 在踩坑记录、README 等文档里仍被写成现行执行体。
+    设计仓自己的目录与 desc 也算（`DOC-166`）：原先只认英文路径，随 ADR-0036 删掉的中文名
+    文档还被台账写成路径引着，一处都不报。
     """
     if doc.rel.startswith(FROZEN_PREFIXES):
         return
     for m in CODE_PATH_RE.finditer(doc.text):
         p = m.group(1)
-        if (ROOT / p).exists() or (CODE_REPO / p).exists():
+        if (ROOT / p).exists() or (CODE_REPO / p).exists() or (ROOT.parent / p).exists():
             continue
         line_no = doc.text[: m.start()].count("\n") + 1
-        rep.fail(doc.rel, f"L{line_no} 路径 `{p}` 在两个仓里都不存在"
+        rep.fail(doc.rel, f"L{line_no} 路径 `{p}` 在两个仓与 desc 里都不存在"
                           f"（删掉这处引用，或改成真的落点）")
+
+
+def existing_doc_names() -> set[str]:
+    """design/ 下现存的系统文档与模型的名字，也就是文件名去掉 .md。"""
+    return {p.stem for p in (ROOT / "design").glob("*.md")}
+
+
+def check_doc_names(doc: Doc, rep: Report, names: set[str]) -> None:
+    """反引号里点名的系统文档必须真的在 design/ 下（`DOC-166`）。
+
+    **为什么路径守卫接不住它**：文档里点一份系统文档多半只写名字（`成长系统`「某一节」），不写路径。
+    那批文档随 ADR-0036 删掉之后，留下的文档里还有上百处这样的名字，读者顺着找不到任何文件，
+    而检查器一处都不报。只判反引号里的：不带反引号的「成长系统」是在说那个系统，不是在指一份文档。
+
+    **台账只判还开着的那几张域表**：「已关闭编号」那张表一个编号一句话，记的是当时做了什么，
+    与冻结的体裁同一个理由，不追改。
+    """
+    if doc.rel.startswith(FROZEN_PREFIXES):
+        return
+    text = doc.text.split(CLOSED_HEADING)[0] if doc.rel == LEDGER_REL else doc.text
+    for m in DOC_NAME_RE.finditer(text):
+        if m.group(1) in names:
+            continue
+        line_no = text[: m.start()].count("\n") + 1
+        rep.fail(doc.rel, f"L{line_no} `{m.group(1)}` 不是 design/ 下现存的文档 —— 那份已经删了的话，"
+                          f"规则改指 desc 那一节，只点名那个系统就去掉反引号、写它在台账里的编号")
 
 
 def check_code_repo_present(rep: Report) -> None:
@@ -1873,6 +1905,7 @@ def main() -> int:
 
     rep = Report()
     diagrams = labels = sentences = plain = 0
+    doc_names = existing_doc_names()
     for doc in scope:
         check_front_matter(doc, rep)
         check_links(doc, rep)
@@ -1881,6 +1914,7 @@ def main() -> int:
         check_ordinal_refs(doc, rep)
         check_self_count(doc, rep)
         check_code_paths(doc, rep)
+        check_doc_names(doc, rep, doc_names)
         d, l = check_diagrams(doc, rep)
         diagrams += d
         labels += l
