@@ -205,8 +205,8 @@ if (_battle.MoveTo(cell) is not { } path)   // 走不过去时是 null，拆成�
 ### `?.` 空条件访问（safe navigation）
 
 ```csharp
-// src/UI/InputRouter.cs：没人订阅这个事件时，整句什么都不做，不抛空引用
-SkillGroupChanged?.Invoke(_modifiers.Active);
+// src/UI/BattleHud.cs：没人订阅这个事件时，整句什么都不做，不抛空引用
+private void OnEndTurnPressed() => EndTurnPressed?.Invoke();
 ```
 
 对照 Java：Java 没有同名的空条件访问运算符，通常写三元判空或用 `Optional.map(...)`。事件那一侧见第九节 —— `?.Invoke` 是本仓用 `?.` 最多的地方。
@@ -350,7 +350,8 @@ public IReadOnlyList<string> MissingKeys(IEnumerable<string> requiredKeys) =>
 // rules/UI/InputBindings.cs
 new Dictionary<(string, InputDeviceKind), string>
 {
-    [(InputActions.Skills[0], InputDeviceKind.Gamepad)] = "手柄上由 LT + 面键组合解算发出",
+    [(InputActions.EnterInterior, InputDeviceKind.Gamepad)] =
+        "手柄没有指针，进门与其余交互点共用交互键，对象靠站位与朝向区分",
     ...
 };
 ```
@@ -405,7 +406,7 @@ InputActions.All.Distinct().Count()                        // tests/UI/InputMapp
 
 **关键差异**：
 
-- Java 常以 `.collect(Collectors.toList())` 收集结果；C# 对应用 `.ToList()`，但**本仓优先用集合表达式** `[.. 查询]`（见 §7），它少一次方法调用、也不用写元素类型。`.ToList()` 只在需要一个可继续改的 `List<T>` 时用（例如 `rules/UI/SkillModifiers.cs` 里先 `ToList()` 再 `Clear()` 原字典）。
+- Java 常以 `.collect(Collectors.toList())` 收集结果；C# 对应用 `.ToList()`，但**本仓优先用集合表达式** `[.. 查询]`（见 §7），它少一次方法调用、也不用写元素类型。`.ToList()` 只在需要一个可继续改的 `List<T>` 时用，例如先拍一份快照、再去改原来那个集合。
 - `FirstOrDefault` / `SingleOrDefault`：找不到时返回该类型的默认值（引用类型是 null，int 是 0），不像 Java 返回 `Optional`。常配 `??` 兜底或 `?? throw`（见 §5）。
 - `t => t.Id == tabId` 就是 **lambda**（匿名函数），跟 Java `s -> s.getId().equals(id)` 一样，只是箭头是 `=>`、比较用 `==`（字符串比较见下）。
 - 本项目的口径是**优先 LINQ、不手写 `for`**，见代码仓 `CONVENTIONS.md` 的「集合与 LINQ」那一节；例外是逐帧路径与要早返回的循环。
@@ -422,7 +423,7 @@ private readonly Dictionary<string, IActorController> _byActorId = new(StringCom
 public bool Contains(string actorId) => _actorIds.Contains(actorId, StringComparer.Ordinal);
 ```
 
-理由：默认比较在某些 API 上是**区域敏感**的，也就是说同一份数据在不同语言环境的机器上可能得出不同结果 —— 而内容标识（`turnip`、`item_turnip` 这种）是纯标识，按序数逐字节比才是它要的语义。这类差异不报错，只在别人的机器上表现为"某个角色加载不出来"。纯内部用的短命字典（例如 `rules/UI/SkillModifiers.cs` 里"这个面键此刻驱动着哪个技能位"）没这层风险，就直接 `[]`。
+理由：默认比较在某些 API 上是**区域敏感**的，也就是说同一份数据在不同语言环境的机器上可能得出不同结果 —— 而内容标识（`turnip`、`item_turnip` 这种）是纯标识，按序数逐字节比才是它要的语义。这类差异不报错，只在别人的机器上表现为"某个角色加载不出来"。纯内部用、键不是内容标识的短命字典没这层风险，就直接 `[]`。
 
 ---
 
@@ -434,33 +435,30 @@ Java 里你会用接口（如 `OnClickListener`）做回调；C# 用**委托（d
 
 ### `event`：观察者模式的语言级支持
 
-本仓唯一的一对事件在输入门面上，通知 HUD 换按键提示：
+打仗那一屏的技能栏用事件把按钮按下去那一下交给场景根，自己不碰规则：
 
 ```csharp
-// src/UI/InputRouter.cs：声明（? 表示可空，即可能没人订阅）
-public event Action<InputDeviceKind>? DeviceChanged;
-public event Action<SkillGroup>? SkillGroupChanged;
+// src/UI/BattleHud.cs：声明（? 表示可空，即可能没人订阅）
+public event Action<int>? SkillPressed;
+public event Action? EndTurnPressed;
 
 // 同一个文件里触发（?. 保证没人订阅时不抛空引用）
-if (before != _modifiers.Active)
-{
-    SkillGroupChanged?.Invoke(_modifiers.Active);
-}
+button.Pressed += () => SkillPressed?.Invoke(index);
 ```
 
 订阅（`+=`）与解绑（`-=`）成对出现：
 
 ```csharp
-// src/UI/LevelHud.cs 的 _Ready：订阅事件而不是每帧轮询
-_router.SkillGroupChanged += OnSkillGroupChanged;
-_router.DeviceChanged += OnDeviceChanged;
+// src/World/Combat/BattleStage.cs 的 _Ready：订阅事件而不是每帧轮询
+_hud.SkillPressed += OnSkillPressed;
+_hud.EndTurnPressed += OnEndTurnPressed;
 
 // 同一个类的 _ExitTree：逐条解绑
-_router.SkillGroupChanged -= OnSkillGroupChanged;
-_router.DeviceChanged -= OnDeviceChanged;
+_hud.SkillPressed -= OnSkillPressed;
+_hud.EndTurnPressed -= OnEndTurnPressed;
 
 // 处理器是具名方法，理由见下
-private void OnSkillGroupChanged(SkillGroup group) => RefreshSkills();
+private void OnSkillPressed(int index) { ... }
 ```
 
 **对照 Java**：Java 没有语言级 event，你得自己维护 `List<Listener>` + `addListener/removeListener` + 遍历调用。C# 的 `event` 把这套内建了：`+=` 加订阅、`-=` 退订、`?.Invoke(...)` 广播。
@@ -529,9 +527,9 @@ new ItemTier { Id = Common, NameKey = "item_quality.common.name", SortOrder = 2,
 ```csharp
 // rules/UI/InputBindings.cs：键是"动作 + 设备族"两个东西合起来
 public static readonly IReadOnlyDictionary<(string Action, InputDeviceKind Device), string> Exemptions =
-    new Dictionary<(string, InputDeviceKind), string>
+    new Dictionary<(string, InputDeviceKind), string>(...)
     {
-        [(InputActions.Skills[0], InputDeviceKind.Gamepad)] = "手柄上由 LT + 面键组合解算发出",
+        [(InputActions.OpenBag, InputDeviceKind.Gamepad)] = GameMenuPadWhy,
         ...
     };
 
@@ -711,9 +709,8 @@ public sealed partial class BattleStage : Node2D
 // src/World/Combat/BattleBoard.cs
 public override void _Draw() { ... }                                  // 需要重画时
 
-// src/UI/LevelHud.cs：订阅在 _Ready 与 _EnterTree 里接、在 _ExitTree 里解（见 §9）
+// src/World/Combat/BattleStage.cs：订阅在 _Ready 里接、在 _ExitTree 里解（见 §9）
 public override void _Ready() { ... }
-public override void _EnterTree() { ... }
 public override void _ExitTree() { ... }
 ```
 
@@ -1078,6 +1075,6 @@ throw new ArgumentOutOfRangeException(
 3. `rules/Economy/Plot.cs` —— 一台状态机。`private set`、`out` 参数、`is` 模式、"动作返回 bool、真缺陷才抛"那条判据。
 4. `tests/Economy/PlotTests.cs` —— 上面那两个怎么被测。`[Fact]`／`[Theory]`、中文测试名、集合表达式与具名参数。
 5. `rules/Combat/GridDistance.cs` 与 `rules/Combat/Battle.cs` —— 一个是纯判定的静态类，一行；一个是一场仗的整台状态机，看它怎么把「被拒的原因」写成枚举交回去、不抛异常。
-6. `src/UI/InputRouter.cs` 与 `src/UI/LevelHud.cs` —— 跨层那一侧。`event` 的声明、触发、订阅与解绑成对，四处分别在哪。
+6. `src/UI/BattleHud.cs` 与 `src/World/Combat/BattleStage.cs` —— 跨层那一侧。`event` 的声明、触发、订阅与解绑成对，四处分别在哪。
 
 分层与边界的理由在代码仓 `ARCHITECTURE.md`，风格口径在 `CONVENTIONS.md`。遇到不认识的写法，先回本文查；查不到就往本文补一条（活文档）。
