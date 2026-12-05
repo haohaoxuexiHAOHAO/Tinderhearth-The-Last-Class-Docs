@@ -435,7 +435,7 @@ Java 里你会用接口（如 `OnClickListener`）做回调；C# 用**委托（d
 
 ### `event`：观察者模式的语言级支持
 
-打仗那一屏的技能栏用事件把按钮按下去那一下交给场景根，自己不碰规则：
+讨伐那一屏的技能栏用事件把按钮按下去那一下交给场景根，自己不碰规则：
 
 ```csharp
 // src/UI/BattleHud.cs：声明（? 表示可空，即可能没人订阅）
@@ -463,7 +463,7 @@ private void OnSkillPressed(int index) { ... }
 
 **对照 Java**：Java 没有语言级 event，你得自己维护 `List<Listener>` + `addListener/removeListener` + 遍历调用。C# 的 `event` 把这套内建了：`+=` 加订阅、`-=` 退订、`?.Invoke(...)` 广播。
 
-**两条纪律**（口径在代码仓 `CONVENTIONS.md` 的「事件订阅」那一节）：订阅必须在 `_ExitTree` 里解绑、与订阅成对，节点离开再进树时（被挪到别的父节点下、基地打仗时整棵摘下再挂回）`_Ready` 不再跑，所以解掉的要在 `_EnterTree` 接回来；处理器用**具名方法**而不是 lambda，因为 lambda 要解绑就得保存并传回**同一个委托实例**，在 `-=` 时临时再写一个外观相同的新 lambda 是解不掉的 —— 而解不掉不报错，只表现为节点释放后回调还在跑。
+**两条纪律**（口径在代码仓 `CONVENTIONS.md` 的「事件订阅」那一节）：订阅必须在 `_ExitTree` 里解绑、与订阅成对，节点离开再进树时（被挪到别的父节点下、讨伐时基地整棵摘下再挂回）`_Ready` 不再跑，所以解掉的要在 `_EnterTree` 接回来；处理器用**具名方法**而不是 lambda，因为 lambda 要解绑就得保存并传回**同一个委托实例**，在 `-=` 时临时再写一个外观相同的新 lambda 是解不掉的 —— 而解不掉不报错，只表现为节点释放后回调还在跑。
 
 **规则层现在一个 event 都没有**，这不是漏写：规则层的判定都是"调进去、拿返回值"的同步调用（`Plot.TryHarvest`、`Battle.UseSkill`），没有"过了一会儿有事发生"这种形状。将来统计事件总线那一批落地后规则层才会有"往外发"的一侧，用什么形状发到那时才定，进度见[待办台账](../spec/issues/README.md)。
 
@@ -1074,7 +1074,7 @@ throw new ArgumentOutOfRangeException(
 2. `rules/Economy/CropDefinition.cs` —— 内容定义长什么样。`sealed record`、`required`、`field`、`init` 校验、switch 表达式里的各种模式，本仓的语法密度最高处。
 3. `rules/Economy/Plot.cs` —— 一台状态机。`private set`、`out` 参数、`is` 模式、"动作返回 bool、真缺陷才抛"那条判据。
 4. `tests/Economy/PlotTests.cs` —— 上面那两个怎么被测。`[Fact]`／`[Theory]`、中文测试名、集合表达式与具名参数。
-5. `rules/Combat/GridDistance.cs` 与 `rules/Combat/Battle.cs` —— 一个是纯判定的静态类，一行；一个是一场仗的整台状态机，看它怎么把「被拒的原因」写成枚举交回去、不抛异常。
+5. `rules/Combat/GridDistance.cs` 与 `rules/Combat/Battle.cs` —— 一个是纯判定的静态类，一行；一个是一场讨伐的整台状态机，看它怎么把「被拒的原因」写成枚举交回去、不抛异常。
 6. `src/UI/BattleHud.cs` 与 `src/World/Combat/BattleStage.cs` —— 跨层那一侧。`event` 的声明、触发、订阅与解绑成对，四处分别在哪。
 
 分层与边界的理由在代码仓 `ARCHITECTURE.md`，风格口径在 `CONVENTIONS.md`。遇到不认识的写法，先回本文查；查不到就往本文补一条（活文档）。
