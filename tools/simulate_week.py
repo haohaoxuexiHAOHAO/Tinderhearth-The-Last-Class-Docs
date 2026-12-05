@@ -46,6 +46,12 @@ PARAMS_PATH = ROOT / "design" / "numeric-model-params.json"
 DESIGN_DOC = ROOT / "design" / "数值模型.md"
 # 工作区根 desc：游戏规则与内容的家，不在任何仓里（ADR-0036）。推演只从这里数 C2 的分母。
 TALENT_DESC = ROOT.parent / "desc" / "天赋.md"
+# 代码仓与设计仓同级。背包各级几格与随身栏几格只在代码仓写一份，C7 直接读那两处，参数表里不另抄：
+# 抄一份就是两个家，改了一边另一边不报错。
+CODE_REPO = ROOT.parent / "Tinderhearth-The-Last-Class"
+CODE_GAME_CONFIG = CODE_REPO / "data" / "config" / "game.json"
+CODE_CARRY_SLOTS = CODE_REPO / "rules" / "UI" / "CarrySlots.cs"
+CARRY_SLOTS_RE = re.compile(r"public const int SlotCount = (\d+);")
 # 一集战斗天赋的标题：「## 战斗 · 物理天赋集」。标题后面带「（只有主角有）」这类说明的，不是所有角色都有。
 TALENT_SET_HEAD_RE = re.compile(r"^## 战斗 · (\S+?天赋集)(.*)$")
 LOG_DIR = ROOT / "logs"
@@ -770,13 +776,39 @@ def check_premises(p: Params, sims: dict[str, SimResult], sheets: dict) -> None:
     # （design/背包系统.md「容量」）；按堆的占地重算之前，预期种类数当作预期占的格数（数值模型尚未给值表里
     # 「一次出征的预期堆数」那一行，落地跟着 GP-23）。
     kinds = p("capacity.expected_sortie_item_kinds")
-    width, height = p("capacity.backpack_grid_by_level")[0]
-    slots = width * height + p("capacity.carry_row_cells")
+    width, height = code_backpack_grid()[0]
+    slots = width * height + code_carry_slots()
     derive("背包占用百分比", kinds / slots * 100)
     check("C7", "一次出征的产出种类接近但不超过初级背包格数（造成取舍而非频繁丢弃）",
           slots * 0.7 <= kinds <= slots,
           f"一次出征约 {kinds} 种物品，初级背包 {width}×{height} 的网格加随身栏共 {slots} 格，占用 {kinds / slots:.0%}",
-          "capacity.backpack_grid_by_level / capacity.carry_row_cells / capacity.expected_sortie_item_kinds")
+          "代码仓 data/config/game.json 的 backpackGridByLevel / 代码仓 rules/UI/CarrySlots.cs 的 SlotCount"
+          " / capacity.expected_sortie_item_kinds")
+
+
+def code_backpack_grid() -> list[tuple[int, int]]:
+    """背包每一级几格宽、几格高，照代码仓那一份配置读，第一项是第一级。读不到就报错，不给默认值。"""
+    try:
+        data = json.loads(CODE_GAME_CONFIG.read_text(encoding="utf-8"))
+        grid = [(int(level["width"]), int(level["height"])) for level in data["backpackGridByLevel"]]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ParamError(f"读不到代码仓 {CODE_GAME_CONFIG} 里的 backpackGridByLevel：{exc}") from exc
+    if not grid:
+        raise ParamError(f"代码仓 {CODE_GAME_CONFIG} 的 backpackGridByLevel 一级都没有")
+    return grid
+
+
+def code_carry_slots() -> int:
+    """随身栏几格，照代码仓 CarrySlots.SlotCount 读。那一行的写法变了就报错，不猜。"""
+    try:
+        text = CODE_CARRY_SLOTS.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ParamError(f"读不到代码仓 {CODE_CARRY_SLOTS}：{exc}") from exc
+    found = CARRY_SLOTS_RE.findall(text)
+    if len(found) != 1:
+        raise ParamError(f"代码仓 {CODE_CARRY_SLOTS} 里「public const int SlotCount = N;」匹配到 {len(found)} 处"
+                         f"（应当恰好 1 处）—— 那一行改了写法就要同时改 CARRY_SLOTS_RE")
+    return int(found[0])
 
 
 # ── 正文抄的「算出来的量」 ────────────────────────────────────────────
