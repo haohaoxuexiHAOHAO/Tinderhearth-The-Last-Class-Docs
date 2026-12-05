@@ -5,6 +5,7 @@ owner: project
 last_verified: 2026-12-01
 decided: 2026-12-01
 supersedes: ADR-0019 整份；ADR-0010 里「两者的一级标题都写成一句结论」那一条，只对系统文档与跨系统模型（提案不变）
+superseded_by: ADR-0040（部分：开头那一段里引仓内别的文档的节不再钉指纹；骨架与写法守卫仍有效）
 ---
 
 # ADR-0037：系统文档照 desc 的写法写，换掉九节骨架

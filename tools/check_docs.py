@@ -10,8 +10,8 @@
     python tools/check_docs.py --report    # 只打规模趋势表，不判定
     python tools/check_docs.py --fix-eol   # 只把行尾改回 .gitattributes 声明的样子
 
-**没有任何东西会自动跑它。** 推送前钩子随 `ADR-0009` 删了，所以准出全靠人在
-提交前自己跑一次；跑没跑过看不出来，这是那次决定明知并接受的代价。
+提交推送走 `python tools/ship.py`，它先跑本脚本，不过就不提交。绕开它直接
+`git commit` 的话，没有任何东西替你跑。
 
 输出约定（CONVENTIONS §17 的通用规则）：
     固定 UTF-8；每条问题打成 [FAIL] 或 [WARN]；末尾打一行 EXIT= 摘要。
@@ -25,7 +25,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import subprocess
@@ -51,10 +50,9 @@ REQUIRED_KEYS = ("type", "owner")
 CONDITIONAL_KEYS = ("status", "last_verified")
 # 长期规格（system／model）**不许带**这两个字段，而不只是「可以不带」。
 # 为什么删：`status` 答的是「做到哪一步了」，那是状态、家在待办台账一处（WORKFLOW §3）；
-# `last_verified` 答的是「这一份还准不准」，而那个答案在上游指纹那套机制里
-# （被引的上游那一节改过之后报「上游约束要复核」，复核完 `--repin` 重录，指纹进 git）。
-# 留着就是给同一件事开第二个家，而实测它们已经漂了：多数系统文档的 last_verified
-# 比 git 最后一次改动它的日期早，status 几乎全是 draft 而台账逐条写着「设计已交付」。
+# `last_verified` 答的是「这一份还准不准」，一个手填的日期答不了：实测它们已经漂了，
+# 多数系统文档的 last_verified 比 git 最后一次改动它的日期早，status 几乎全是 draft
+# 而台账逐条写着「设计已交付」。最后一次改动的日子 git 记着。
 # 为什么判「不许带」而不是「可以不带」：只把必填改成可选的话，下一份系统文档照着
 # 别处抄一遍文件头就又有了，而那不报错。
 FORBIDDEN_KEYS = ("status", "last_verified")
@@ -233,8 +231,6 @@ STATUS_CLOSED = "已完成"
 # 判「每一行都以状态词开头」时，词从那一节那张表的第一列现读（那一格整格加粗），不在这里抄。
 STATUS_SECTION = "状态词"
 STATUS_WORD_RE = re.compile(r"^\|\s*\*\*([^*|]+)\*\*\s*\|", re.MULTILINE)
-# 上游指纹那一份。
-UPSTREAM_PINS = ROOT / "tools" / "upstream-pins.json"
 # 台账单行备注的字数上限。**这个数只写在这里**，台账与技能文件都不复述它。
 # 定它的依据与它为什么是棘轮写在 `check_ledger_note_length` 的文档字符串里。
 LEDGER_NOTE_LIMIT = 500
@@ -463,7 +459,7 @@ def check_front_matter(doc: Doc, rep: Report) -> None:
         for key in FORBIDDEN_KEYS:
             if key in doc.meta:
                 rep.fail(doc.rel, f"`{LONGLIVED_TYPES[t]}`文档的文件头不许带 `{key}` —— "
-                                  f"状态的家是待办台账，「还准不准」的家是上游指纹；删掉这一行")
+                                  f"状态的家是待办台账，最后改动的日子 git 记着；删掉这一行")
     else:
         for key in CONDITIONAL_KEYS:
             if key not in doc.meta:
@@ -1070,7 +1066,7 @@ def check_single_ledger(docs: list[Doc], rep: Report) -> None:
     """唯一待办台账（WORKFLOW §1）。
 
     这里替代了原先的 STATUS.md 结构检查。取消 STATUS.md 的理由见 ADR-0006：
-    进度由 spec/ 下 issue 文件的验收勾选框承载，再单独维护一页动态状态就是第二个
+    进度由需求文档里的验收勾选框承载（ADR-0040），再单独维护一页动态状态就是第二个
     状态源。但「待办只有一处」这条必须留着守卫 —— 台账编号被系统文档、制作规格与
     代码注释跨文档引用，出现第二份台账会让那些引用指向不确定的地方。
 
@@ -1604,8 +1600,8 @@ def check_ledger_note_length(docs: list[Doc], rep: Report) -> int:
     中位。放在中位会一次报出上百行，而一条误报多的门禁会被绕过 —— 被绕过的门禁比
     没有门禁更坏（与句长那一条同一个理由）。
 
-    **改法不是删字，是搬家**：解释移进该行链接的 issue 文件，台账只留状态词、链接
-    与落地顺序。
+    **改法不是删字，是搬家**：解释移进该行链接的文档（需求文档、条目文件或设计文档），
+    台账只留状态词、链接与落地顺序。
     """
     ledger = next((d for d in docs if d.rel == LEDGER_REL), None)
     if ledger is None:
@@ -1619,7 +1615,7 @@ def check_ledger_note_length(docs: list[Doc], rep: Report) -> int:
             line_no = open_part[: m.start()].count("\n") + 1
             rep.fail(LEDGER_REL, f"L{line_no} `{m.group(1)}` 的备注 {len(note)} 字，"
                                  f"超过上限 {LEDGER_NOTE_LIMIT} —— "
-                                 f"把解释搬进它链接的 issue 文件，"
+                                 f"把解释搬进它链接的文档，"
                                  f"本行只留状态词、链接与落地顺序")
     if not counted:
         rep.fail(LEDGER_REL, "一行域表都没解析出来，备注长度这一条**没有执行**"
@@ -1630,21 +1626,16 @@ def check_ledger_note_length(docs: list[Doc], rep: Report) -> int:
 def heading_body(text: str, section: str) -> str | None:
     """取「某一节」的正文：从那个标题下一行到下一个同级或更高级标题为止。
 
-    引用可能指的是**行首加粗小标题**而不是真标题（`section_anchors` 两种都认），
-    **但真标题优先**（理由见下面那段注释）。加粗小标题那一种解析到**它所在的
-    那个标题节**：它没有自己的结束位置，硬猜一个会让指纹随邻居的改动乱动，而按外层
-    标题钉只是粗一点、不会错。
+    现在只有一处用它：从台账取「状态词」那一节的表（`check_ledger_status_words`）。
+
+    节名可能指的是**行首加粗小标题**而不是真标题，**但真标题优先**（理由见下面那段注释）。
+    加粗小标题那一种解析到**它所在的那个标题节**：它没有自己的结束位置，硬猜一个会出错，
+    按外层标题取只是粗一点。
 
     真标题里再分两趟：**先整名相等，再按子串而且跳过一级标题**（`DOC-132`）。只按子串时
     短节名会被 H1 抢走 —— 实测「时间与经营 · 时间」里那个「时间」命中了 H1「火种 · 时间与
-    经营」，于是**那一节的指纹实际是整份文件的**，改文件任何一处都报它变过。过度触发比
-    漏报温和，但它会训练出「不看就 `--repin`」的习惯，而那正好废掉这条守卫；它还让同一节
-    因短名与全名各得一个键，于是「这一节有几个指纹」本身说不清。
-
-    **两条各挡一半**：整名相等挡不住「节名恰好是某个 H1 的子串、而文件里确实有同名节」
-    之外的情形，跳过 H1 才挡得住「文件里压根没有同名节」那一种 —— 而「文档 · 节名」按定义
-    指的是一节，不是整份文件，所以 H1 永远不该是它的答案。解析不到时返回 `None`，由
-    `check_section_refs` 去报节名失效，本函数不替它兜底。
+    经营」，取回来的是整份文件。「文档 · 节名」按定义指的是一节，不是整份文件，所以 H1
+    永远不该是它的答案。解析不到时返回 `None`。
     """
     lines = text.splitlines()
     # 真标题优先，理由是实测：原先两种混在一趟里按行序取最先命中，
@@ -1684,83 +1675,6 @@ def _section_body(lines: list[str], start: int, level: int) -> str:
                 break
         body.append(line.rstrip())
     return "\n".join(body).strip()
-
-
-def upstream_pins(docs: list[Doc]) -> dict[str, str]:
-    """现在算出来的指纹：键是 `上游文件#节名`，值是那一节正文的哈希。
-
-    只钉仓里的文档（ADR-0036）：工作区根 desc 不在仓里、检查器不查它，引 desc 的上游约束
-    不钉，所以一个都没钉住也是正常的。
-
-    上游写在一级标题下面那一段里（ADR-0037），那一段里每一处「文档 · 节名」都算。
-    """
-    by_rel = {d.rel: d for d in docs}
-    out: dict[str, str] = {}
-    for doc in docs:
-        if not is_spec(doc):
-            continue
-        for line in plain_lead(doc.text).splitlines():
-            for lm in MD_LINK_RE.finditer(line):
-                label, target = lm.group(1), lm.group(2)
-                if target.startswith(("http://", "https://")) or SECTION_SEP not in label:
-                    continue
-                try:
-                    rel = (doc.path.parent / target).resolve().relative_to(ROOT).as_posix()
-                except ValueError:
-                    continue
-                if rel not in by_rel or rel == doc.rel:
-                    continue
-                section = label.split(SECTION_SEP)[-1].replace("**", "").replace("`", "").strip()
-                body = heading_body(by_rel[rel].text, section)
-                if body is None:
-                    continue                # 节名失效由 check_section_refs 报
-                digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
-                out[f"{rel}#{section}"] = digest
-    return out
-
-
-def check_upstream_pins(docs: list[Doc], rep: Report, repin: bool = False) -> int:
-    """上游那一节变过之后，把它当上游引的开头那段要被拉回来复核一次（`DOC-102`）。
-
-    **它判的不是「那句转述还对不对」** —— 机器判不了两段散文说的是不是一件事。
-    它判的是**那一节变过没有**，然后把「该回头复核」从一件没人记得的事变成一条会
-    报出来的动作。这是本库对语义类漂移唯一可行的形状：**不假装能判语义，只把需要
-    人看的时刻钉出来。**
-
-    **为什么钉到「节」而不是整份文件**：整份文件粒度会让上游文件任何一处改动惊动全部
-    引用者，噪音压过收益；节粒度下，改一节只报引那一节的那几处。
-
-    **确认之后跑 `--repin` 重录。** 重录是一个显式动作，所以「我看过了」这件事留得
-    下痕迹（指纹文件进 git）。
-    """
-    want = upstream_pins(docs)
-    if repin:
-        UPSTREAM_PINS.write_text(
-            json.dumps(want, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8", newline="\n")
-        print(f"已重录 {len(want)} 个上游指纹 → {UPSTREAM_PINS.relative_to(ROOT).as_posix()}")
-        return len(want)
-    if not UPSTREAM_PINS.exists():
-        rep.fail(UPSTREAM_PINS.name, "指纹文件不存在，这一轮上游复核**没有执行**"
-                                     "（不是通过）—— 跑 `python tools/check_docs.py --repin`")
-        return 0
-    have = json.loads(UPSTREAM_PINS.read_text(encoding="utf-8"))
-    if not have and want:
-        rep.fail(UPSTREAM_PINS.name, "指纹文件是空的，而有上游要钉 —— 跑 `--repin`")
-        return 0
-    for key, digest in sorted(want.items()):
-        old = have.get(key)
-        if old is None:
-            rep.fail(UPSTREAM_PINS.name, f"`{key}` 是新引的，还没有指纹 —— "
-                                         f"确认那几处转述与它现在的内容一致之后跑 `--repin`")
-        elif old != digest:
-            rep.fail(UPSTREAM_PINS.name, f"`{key}` 的内容变过了 —— "
-                                         f"回头核一遍把它当上游引的那几处（在各份开头那一段；"
-                                         f"`grep` 那个节名），核完跑 `--repin`")
-    for key in sorted(set(have) - set(want)):
-        rep.fail(UPSTREAM_PINS.name, f"`{key}` 已经没有任何文档把它当上游引了 —— "
-                                     f"跑 `--repin` 把它从指纹里去掉")
-    return len(want)
 
 
 def check_reachable(docs: list[Doc], rep: Report) -> None:
@@ -1887,16 +1801,10 @@ def main() -> int:
     ap.add_argument("--report", action="store_true", help="只打规模趋势表，不判定")
     ap.add_argument("--fix-eol", action="store_true",
                     help="把行尾改回 .gitattributes 声明的样子，不做其他检查")
-    ap.add_argument("--repin", action="store_true",
-                    help="复核完引上游的那几处之后重录上游那几节的指纹，不做其他检查")
     args = ap.parse_args()
 
     if args.fix_eol:
         return fix_line_endings()
-
-    if args.repin:
-        check_upstream_pins(collect(), Report(), repin=True)
-        return 0
 
     scope = all_docs = collect()
     if args.report:
@@ -1952,8 +1860,6 @@ def main() -> int:
     rep.note(f"结算步名覆盖量：拿 desc 那张表核了代码仓 {SETTLEMENT_CODE_REL} 里 {settlement_steps} 步")
     note_rows = check_ledger_note_length(all_docs, rep)
     rep.note(f"台账备注覆盖量：量 {note_rows} 行域表备注（上限 {LEDGER_NOTE_LIMIT} 字）")
-    pinned = check_upstream_pins(all_docs, rep)
-    rep.note(f"上游指纹覆盖量：钉住 {pinned} 个被别的系统文档当上游引的仓内文档节（desc 里的不钉）")
     check_reachable(all_docs, rep)
     check_section_refs(all_docs, rep)
     check_code_repo_present(rep)

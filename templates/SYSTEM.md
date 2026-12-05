@@ -2,10 +2,10 @@
 type: template
 status: active
 owner: project
-last_verified: 2026-12-01
+last_verified: 2026-12-05
 ---
 
-> 模板说明：本模板给长期规格用，回答「这个系统现在是什么、代码里怎么搭」。由 `/to-design` 判定为长期契约时产出，复制到 `design/<名字>.md`。骨架为什么是这个样子见 [ADR-0037](../decisions/ADR-0037-系统文档照desc的写法写.md)，体裁与归位见 [ADR-0010](../decisions/ADR-0010-文档体裁与系统文档归位.md)。
+> 模板说明：本模板给长期规格用，回答「这个系统现在是什么、代码里怎么搭」。一个系统开工时照它写，复制到 `design/<名字>.md`。骨架为什么是这个样子见 [ADR-0037](../decisions/ADR-0037-系统文档照desc的写法写.md)，体裁与归位见 [ADR-0010](../decisions/ADR-0010-文档体裁与系统文档归位.md)。
 >
 > 四个体裁别混：
 >
@@ -26,7 +26,7 @@ owner: project
 upstream: ../desc/<规则在 desc 的哪一份>.md
 ```
 
-这两个体裁的文件头不带 `status` 与 `last_verified`，带了检查器报错。`status` 答「做到哪一步了」，那是状态，家在[待办台账](../spec/issues/README.md)一处。`last_verified` 答「这一份还准不准」，答案在上游指纹那一套里：被引的那一节改过之后检查器报要复核，复核完 `--repin` 重录，指纹进 git。其余体裁照旧要带这两个字段。
+这两个体裁的文件头不带 `status` 与 `last_verified`，带了检查器报错：做到哪一步了看[待办台账](../spec/issues/README.md)，最后一次改动的日子 git 记着。其余体裁照旧要带这两个字段。
 
 文件名要说出它是什么：`system` 以「系统」结尾，`model` 以「模型」结尾，都不带「设计」「方案」「规格」「文档」这类词。这一条有守卫，完整的命名规则见 [design/README.md](../design/README.md)。
 
@@ -54,7 +54,6 @@ upstream: ../desc/<规则在 desc 的哪一份>.md
 
 这一段先用两三句白话说这一页讲什么、读完能判断什么。再写规则在 desc 的哪几节、数在数值模型的哪几行、台账编号是哪个，都给链接，不抄原文。
 
-- 这一段里引到设计仓别的文档的「文档 · 节名」，就是这一页的上游：那一节改过之后，`python tools/check_docs.py` 报这一份要复核，复核完跑 `--repin`。desc 不在仓里，引它的不钉。
 - 不写引用块那种「层级、返回、相关」：回到索引看文档地图，相关的文档在正文里用到时给链接。
 
 ## <话题，例如「委托板」>
