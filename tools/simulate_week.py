@@ -767,7 +767,8 @@ def check_premises(p: Params, sims: dict[str, SimResult], sheets: dict) -> None:
         "各渠道的产量与耗时（数值模型的尚未给值表）")
 
     # 附加：容量必须造成一次取舍，但不频繁被迫丢弃。背包是一张网格加随身栏那一排，两样都算进容量
-    # （design/背包系统.md「容量判据怎么量」）；现在的物品全占 1 格，所以预期种类数就是预期占的格数。
+    # （design/背包系统.md「容量」）；按堆的占地重算之前，预期种类数当作预期占的格数（数值模型尚未给值表里
+    # 「一次出征的预期堆数」那一行，落地跟着 GP-23）。
     kinds = p("capacity.expected_sortie_item_kinds")
     width, height = p("capacity.backpack_grid_by_level")[0]
     slots = width * height + p("capacity.carry_row_cells")

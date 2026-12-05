@@ -3,9 +3,9 @@
   "README.md#发行与平台": "5efc0099bc02034d",
   "decisions/ADR-0009-编辑器主导的开发模式.md#分工边界": "dfb51c2a9d59ca39",
   "design/任务系统.md#委托板": "023ff9dce621e430",
-  "design/存档系统.md#写入": "bb1e51036759ee98",
+  "design/存档系统.md#写入": "85f418be26555745",
   "design/存档系统.md#进哪一侧": "cccde74ed1eecde4",
   "design/数值模型.md#容量": "a347e6b5d4933e30",
-  "design/数值模型.md#尚未给值的量，各自写明校准办法": "9f3a0ffdfea86329",
+  "design/数值模型.md#尚未给值的量，各自写明校准办法": "67513b0dc3e2c9e2",
   "production/像素绘制原则.md#像素基准": "de152fa7c54f2255"
 }
