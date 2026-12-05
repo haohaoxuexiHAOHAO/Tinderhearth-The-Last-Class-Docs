@@ -193,7 +193,7 @@ class Sheet:
         """每回合的期望输出：物理探针打一下，乘期望的暴击倍数。
 
         **不乘攻速**：一回合只做一件占回合的事（工作区根 desc/战斗规则.md 的「占回合的事」），
-        「每秒打几下」这个量在回合制里不存在。走物理那一路，是因为 C1、C4、C6 都拿物理那一招
+        「每秒打几下」这个量在回合制里不存在。走物理那一路，是因为 C1、C4、C6 都拿物理那个技能
         当探针，三条检查用同一个基准才比得出意义。"""
         return self.probe_phys * (1.0 + self.pcrit * (self.pcrit_mult - 1.0))
 
@@ -207,7 +207,7 @@ def build_sheet(p: Params, label: str, level: int, attrs: dict[str, int]) -> She
     s.hp = round(p("derived.hp_base") + p("derived.hp_per_vit") * s.vit)
     s.mp = round(p("derived.mp_base") + p("derived.mp_per_int") * s.int_)
     # 攻击不跟属性走、从 100% 起（工作区根 desc/各类公式计算.md 的「属性换算成面板」），属性从
-    # 每一招自己的式子进来。所以这里算的是探针那一招在攻击 100% 时打多少，不是面板上的攻击。
+    # 每个技能自己的式子进来。所以这里算的是探针那个技能在攻击 100% 时打多少，不是面板上的攻击。
     s.probe_phys = p("probe_skill.phys_base") + p("probe_skill.phys_per_str") * s.str_
     s.probe_magic = p("probe_skill.magic_base") + p("probe_skill.magic_per_int") * s.int_
     # 两份防御的基底都由体质给，共用一个软化分母。
@@ -290,8 +290,8 @@ def analyse_attributes(p: Params) -> dict:
           "derived.hp_per_vit / probe_skill.phys_per_str / attributes.level_cap")
 
     # 量级自检：HP 三位数、单次伤害两位数（对同级对手）。
-    # **两路都量**：物理探针对 pdef，魔法探针对 mdef。探针只量量级，不代表某一招真技能
-    # （真招的式子写在每一招上，归 GP-31）。按不暴击的数量：瞄准时显示的也是不暴击时的数
+    # **两路都量**：物理探针对 pdef，魔法探针对 mdef。探针只量量级，不代表某一个真技能
+    # （真技能的式子写在每个技能上，归 GP-31）。按不暴击的数量：瞄准时显示的也是不暴击时的数
     # （工作区根 desc/战斗规则.md 的「画面上一直显示的」）。
     def hit(dmg: float, mitigation: float) -> float:
         return max(1.0, dmg * (1.0 - mitigation))
@@ -313,7 +313,7 @@ def analyse_attributes(p: Params) -> dict:
     # 主角伤害必须显著低于学生（工作区根 desc/人物.md 的「烬」：他造成的伤害低，队伍的伤害来自学生）。
     #
     # **量测点在「年迈体衰」上。** 那是特殊天赋「薪火相传」给主角的一项，物理攻击与魔法攻击
-    # 各 −90%（工作区根 desc/天赋.md）。主角与学生用同一招探针，所以削弱只有这一个来源；
+    # 各 −90%（工作区根 desc/天赋.md）。主角与学生用同一个探针技能，所以削弱只有这一个来源；
     # 学生那一侧不改输出、只加击杀经验，不进这一条。
     self_f = p("flame_passed_on.protagonist_output_factor")
 
@@ -883,7 +883,7 @@ def check_doc(p: Params) -> int:
     做第二次的事，所以做成判定。
 
     **为什么要核值，不只核路径。** 设计文件写着「值不在本页」，但它的表格实际上把一批值抄
-    在了路径旁边（等级上限、债务本金、委托报酬、探针那一招……）—— 那是可读性要的，不抄的话
+    在了路径旁边（等级上限、债务本金、委托报酬、探针那个技能……）—— 那是可读性要的，不抄的话
     读者得开着 JSON 才看得懂公式。代价是同一个数有两个家，而改 JSON 忘了改正文**不报错**。
     核值把这个代价收掉：抄可以，抄错不行。
     """

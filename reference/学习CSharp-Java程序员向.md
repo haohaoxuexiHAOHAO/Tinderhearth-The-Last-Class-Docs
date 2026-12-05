@@ -745,7 +745,7 @@ public interface IActorController
 Java 只有引用类型（基本类型 int/double 除外）。**C# 有 `class`（引用类型）和 `struct`（值类型）两种自定义类型**。本仓的值类型一律写成 `readonly record struct` —— `record` 负责相等性与 `ToString`，`readonly` 保证全字段只读，`struct` 让它按值传：
 
 ```csharp
-// rules/Combat/SkillUse.cs：一招打一个人打成了什么样
+// rules/Combat/SkillUse.cs：一个技能打一个人打成了什么样
 public readonly record struct Strike(bool Hit, bool Critical, int Damage);
 
 // rules/Economy/GridCell.cs：格子坐标
