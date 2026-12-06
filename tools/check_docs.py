@@ -20,6 +20,7 @@
 判什么：文件头、断链、单一台账、编号引用得出来、入口可达、工作区行尾，
 外加体裁归位、四条引用纪律（ADR-0010 与 WORKFLOW §3.5）、退役名与代码仓 C# 里编号的写法 ——
 后面这些的共同点是**它们过期时链接仍然有效**，所以非得专门判一次才查得出来。
+另拿 desc 当数据，判代码仓的每日结算步名与技能描述跟没跟上。
 """
 
 from __future__ import annotations
@@ -1529,6 +1530,110 @@ def check_settlement_steps(docs: list[Doc], rep: Report) -> int:
     return len(want)
 
 
+# ── 技能描述 ─────────────────────────────────────────────────────────
+# 技能的描述是主角讲这个技能的那段话，家是工作区根 desc/技能.md 那几张表的「描述」一列（ADR-0036）；
+# 代码仓文本表里那一句是游戏里显示要的副本，照抄原话。desc 改了一个字，副本不会自己跟上，所以这里按名字逐字比。
+# desc 有、代码仓还没有的技能不管：大多数技能还没做。
+SKILL_DESC_PATH = DESC_DIR / "技能.md"
+SKILL_TABLE_FIRST = "技能"
+SKILL_TABLE_DESC = "描述"
+SKILL_DATA_REL = "data/skills"
+SKILL_TEXT_REL = "data/text/zh-CN.json"
+TABLE_RULE_RE = re.compile(r"^[\s:\-]*$")
+
+
+def skill_table_rows(text: str) -> tuple[dict[str, list[str]], int]:
+    """desc 里首列是「技能」、带「描述」一列的那几张表：每个名字对着它那几行的描述，外加这样的表有几张。"""
+    rows: dict[str, list[str]] = {}
+    tables = 0
+    header: list[str] | None = None
+    for raw in strip_fenced(text).splitlines():
+        line = raw.strip()
+        if not line.startswith("|"):
+            header = None
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if header is None:
+            header = cells
+            if header[0] == SKILL_TABLE_FIRST and SKILL_TABLE_DESC in header:
+                tables += 1
+            continue
+        if header[0] != SKILL_TABLE_FIRST or SKILL_TABLE_DESC not in header or all(TABLE_RULE_RE.match(c) for c in cells):
+            continue
+        col = header.index(SKILL_TABLE_DESC)
+        if len(cells) > col:
+            rows.setdefault(cells[0].replace("**", ""), []).append(cells[col])
+    return rows, tables
+
+
+def check_skill_descriptions(rep: Report) -> int:
+    """代码仓每个技能的描述与 desc 技能那几张表里同名那一行的「描述」逐字相同，返回核过的技能数。
+
+    **按名字对，不按标识对**：desc 里没有标识那一列，名字是两边都有的那一格。代码仓每个技能的名字与描述，
+    读它自己数据里写的 `nameKey` 与 `descriptionKey` 两个键，不照键的拼法猜。代码仓里有、desc 里找不到
+    那个名字的判失败：desc 改了名字，文本表里的名字也要跟着改，不然这一条会悄悄不再核它。
+
+    **逐字比，不比开头**：描述是原话，改一个字也是改了。报的时候写从第几个字起不一样，免得两段长话对着找。
+
+    **放在设计仓、不放进代码仓的测试**，理由同 `check_settlement_steps`：放进代码仓的测试就离不开工作区根的 desc。
+
+    读不到 desc 那一份、一张这样的表都没有、代码仓一份技能数据都没读到，一律判失败：这条守卫靠表头、目录与
+    文件名定位，三者都会被改动悄悄改坏，坏了之后它会静默空转。
+    """
+    if not CODE_REPO.is_dir():
+        return 0                        # 代码仓不在，check_code_repo_present 报过
+    where_desc = "desc/技能.md"
+    if not SKILL_DESC_PATH.is_file():
+        rep.fail(where_desc, "找不到工作区根这份 desc，技能描述这一条**没有执行**（不是通过）")
+        return 0
+    rows, tables = skill_table_rows(SKILL_DESC_PATH.read_text(encoding="utf-8"))
+    if tables == 0:
+        rep.fail(where_desc, f"一张首列是「{SKILL_TABLE_FIRST}」、带「{SKILL_TABLE_DESC}」一列的表都没有，"
+                             "技能描述这一条**没有执行** —— 改了表头就要连着改这条守卫")
+        return 0
+
+    where_text = f"代码仓 {SKILL_TEXT_REL}"
+    text_path = CODE_REPO / SKILL_TEXT_REL
+    files = sorted((CODE_REPO / SKILL_DATA_REL).glob("*.json"))
+    if not text_path.is_file() or not files:
+        rep.fail(f"代码仓 {SKILL_DATA_REL}/", f"读不到技能数据或 {SKILL_TEXT_REL}，技能描述这一条**没有执行** —— "
+                                              "挪了它们就要连着改这条守卫")
+        return 0
+    try:
+        text = json.loads(text_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        rep.fail(where_text, f"读不成 JSON（{e}），技能描述这一条**没有执行**")
+        return 0
+
+    checked = 0
+    for path in files:
+        where = f"代码仓 {SKILL_DATA_REL}/{path.name}"
+        try:
+            skill = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            rep.fail(where, f"读不成 JSON（{e}）")
+            continue
+        name_key, desc_key = skill.get("nameKey"), skill.get("descriptionKey")
+        name, said = text.get(name_key), text.get(desc_key)
+        if not isinstance(name, str) or not isinstance(said, str):
+            rep.fail(where, f"文本表里没有它的名字或描述（{name_key}、{desc_key}）")
+            continue
+        found = sorted(set(rows.get(name, [])))
+        if not found:
+            rep.fail(where, f"叫「{name}」，desc 技能那几张表里没有叫这个名字的一行：desc 改了名字，文本表里的也要跟着改")
+            continue
+        if len(found) > 1:
+            rep.fail(where_desc, f"有几行都叫「{name}」、描述不一样，认不出代码仓那一个对的是哪一行")
+            continue
+        checked += 1
+        want = found[0]
+        if said != want:
+            at = next((i for i, (a, b) in enumerate(zip(said, want)) if a != b), min(len(said), len(want)))
+            rep.fail(where_text, f"「{name}」（{desc_key}）的描述与 desc 那一列不一样，从第 {at + 1} 个字起："
+                                 f"desc 是「{want[at:at + 20]}」，这里是「{said[at:at + 20]}」")
+    return checked
+
+
 def check_content_baseline_owners(docs: list[Doc], rep: Report) -> int:
     """内容规模基准表的每一行都要有一个台账编号在等它，返回核过的行数。
 
@@ -1858,6 +1963,8 @@ def main() -> int:
     rep.note(f"代码注释编号覆盖量：扫了代码仓 {code_files} 个 C# 文件，核了 {code_ids} 处编号")
     settlement_steps = check_settlement_steps(all_docs, rep)
     rep.note(f"结算步名覆盖量：拿 desc 那张表核了代码仓 {SETTLEMENT_CODE_REL} 里 {settlement_steps} 步")
+    skill_descriptions = check_skill_descriptions(rep)
+    rep.note(f"技能描述覆盖量：拿 desc 技能那几张表核了代码仓 {skill_descriptions} 个技能的描述")
     note_rows = check_ledger_note_length(all_docs, rep)
     rep.note(f"台账备注覆盖量：量 {note_rows} 行域表备注（上限 {LEDGER_NOTE_LIMIT} 字）")
     check_reachable(all_docs, rep)
