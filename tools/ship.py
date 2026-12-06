@@ -11,7 +11,7 @@
     python tools/ship.py --code <信息文件>              只提交代码仓
 
     --docs / --code FILE              这个仓的提交信息，UTF-8。第一行 `<模块>：<简述>`（全角冒号），
-                                      正文一行一件这一轮做的事。不给就不提交那个仓。
+                                      空一行，正文一行一件这一轮做的事。不给就不提交那个仓。
     --docs-add / --code-add PATH ...  另外要暂存的新文件。已跟踪文件的改动默认全暂存。
     --docs-only / --code-only PATH ...
                                       只暂存这几项，别的改动留在工作树里（作者没提交的改动不带进去）。
@@ -120,9 +120,13 @@ def read_message(path: Path) -> str:
     text = path.read_text(encoding="utf-8").strip()
     if not text:
         raise Stop(f"提交信息是空的：{path}")
-    first = text.splitlines()[0]
+    lines = text.splitlines()
+    first = lines[0]
     if not SUBJECT_RE.match(first):
         raise Stop(f"提交信息第一行要写成 `<模块>：<简述>`（全角冒号）：{first}")
+    # git 把第一个空行之前的都当标题：正文紧贴着第一行写，一行显示的提交记录里正文也挤进了标题。
+    if len(lines) > 1 and lines[1].strip():
+        raise Stop(f"提交信息第一行与正文之间要空一行：{path}")
     return text
 
 

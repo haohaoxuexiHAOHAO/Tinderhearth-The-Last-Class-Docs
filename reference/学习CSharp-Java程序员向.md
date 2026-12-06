@@ -745,7 +745,7 @@ public interface IActorController
 Java 只有引用类型（基本类型 int/double 除外）。**C# 有 `class`（引用类型）和 `struct`（值类型）两种自定义类型**。本仓的值类型一律写成 `readonly record struct` —— `record` 负责相等性与 `ToString`，`readonly` 保证全字段只读，`struct` 让它按值传：
 
 ```csharp
-// rules/Combat/SkillUse.cs：一个技能打一个人打成了什么样
+// rules/Combat/SkillUse.cs：一个技能打一个人的一下打成了什么样
 public readonly record struct Strike(bool Hit, bool Critical, int Damage);
 
 // rules/Economy/GridCell.cs：格子坐标
@@ -778,7 +778,7 @@ public readonly record struct ContentEntry(string RelativePath, string SourceNam
 
 **本仓一个运算符重载都没有，一个手写的 `Equals` 也没有** —— 这不是还没做，而是不需要做：
 
-- 要按值比较的类型全是 `record` 或 `record struct`，编译器**已经按字段生成**了 `Equals`、`GetHashCode`、`ToString` 与 `==`／`!=`。`tests/Combat/BattleSkillTests.cs` 里 `Assert.Equal(new Strike(Hit: true, Critical: false, Damage: 30), use.Strike)` 能直接比出相等，靠的就是这套生成的相等性 —— 没有它，那条断言要逐字段写三遍。
+- 要按值比较的类型全是 `record` 或 `record struct`，编译器**已经按字段生成**了 `Equals`、`GetHashCode`、`ToString` 与 `==`／`!=`。`tests/Combat/BattleSkillTests.cs` 里 `Assert.Equal(new Strike(Hit: true, Critical: false, Damage: 15), Assert.Single(use.Strikes).Strike)` 能直接比出相等，靠的就是这套生成的相等性 —— 没有它，那条断言要逐字段写三遍。
 - 需要复合键的地方用元组（见 §10），它的相等性同样是编译器给的。
 - 需要非默认比较语义的地方（字符串按序数比）传 `StringComparer.Ordinal`，而不是去改类型的相等性（见 §8）。
 
