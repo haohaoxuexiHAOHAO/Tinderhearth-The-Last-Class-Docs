@@ -20,7 +20,7 @@
 判什么：文件头、断链、单一台账、编号引用得出来、入口可达、工作区行尾，
 外加体裁归位、四条引用纪律（ADR-0010 与 WORKFLOW §3.5）、退役名与代码仓 C# 里编号的写法 ——
 后面这些的共同点是**它们过期时链接仍然有效**，所以非得专门判一次才查得出来。
-另拿 desc 当数据，判代码仓的每日结算步名与技能描述跟没跟上。
+另拿 desc 当数据，判代码仓的每日结算步名与技能的描述、消耗、冷却、距离跟没跟上。
 """
 
 from __future__ import annotations
@@ -1530,9 +1530,9 @@ def check_settlement_steps(docs: list[Doc], rep: Report) -> int:
     return len(want)
 
 
-# ── 技能描述 ─────────────────────────────────────────────────────────
-# 技能的描述是主角讲这个技能的那段话，家是工作区根 desc/技能.md 那几张表的「描述」一列（ADR-0036）；
-# 代码仓文本表里那一句是游戏里显示要的副本，照抄原话。desc 改了一个字，副本不会自己跟上，所以这里按名字逐字比。
+# ── 技能描述与消耗、冷却、距离 ─────────────────────────────────────────
+# 技能的描述是主角讲这个技能的那段话，消耗、冷却与距离是同一行里的三列，家都是工作区根 desc/技能.md 那几张表（ADR-0036）；
+# 代码仓文本表里那一句与技能数据里那三个数是游戏要的副本。desc 改了一个字或一个数，副本不会自己跟上，所以这里按名字逐个比。
 # desc 有、代码仓还没有的技能不管：大多数技能还没做。
 SKILL_DESC_PATH = DESC_DIR / "技能.md"
 SKILL_TABLE_FIRST = "技能"
@@ -1540,11 +1540,18 @@ SKILL_TABLE_DESC = "描述"
 SKILL_DATA_REL = "data/skills"
 SKILL_TEXT_REL = "data/text/zh-CN.json"
 TABLE_RULE_RE = re.compile(r"^[\s:\-]*$")
+# desc 那一列 → 技能数据里那一格，与那一列的写法：「无」与「—」是 0，别的照「数 单位」写。
+# 认不出的写法判失败：代码仓那一格只装得下一个数，desc 写成别的样子（例如花 HP）就是数据还没跟上。
+SKILL_NUMBER_COLUMNS = (
+    ("消耗", "mpCost", re.compile(r"^(\d+)\s*MP$"), "无"),
+    ("冷却", "cooldown", re.compile(r"^(\d+)\s*回合$"), None),
+    ("距离", "range", re.compile(r"^(\d+)\s*格$"), "—"),
+)
 
 
-def skill_table_rows(text: str) -> tuple[dict[str, list[str]], int]:
-    """desc 里首列是「技能」、带「描述」一列的那几张表：每个名字对着它那几行的描述，外加这样的表有几张。"""
-    rows: dict[str, list[str]] = {}
+def skill_table_rows(text: str) -> tuple[dict[str, list[dict[str, str]]], int]:
+    """desc 里首列是「技能」、带「描述」一列的那几张表：每个名字对着它那几行（表头 → 那一格），外加这样的表有几张。"""
+    rows: dict[str, list[dict[str, str]]] = {}
     tables = 0
     header: list[str] | None = None
     for raw in strip_fenced(text).splitlines():
@@ -1560,14 +1567,34 @@ def skill_table_rows(text: str) -> tuple[dict[str, list[str]], int]:
             continue
         if header[0] != SKILL_TABLE_FIRST or SKILL_TABLE_DESC not in header or all(TABLE_RULE_RE.match(c) for c in cells):
             continue
-        col = header.index(SKILL_TABLE_DESC)
-        if len(cells) > col:
-            rows.setdefault(cells[0].replace("**", ""), []).append(cells[col])
+        if len(cells) >= len(header):
+            row = {h: c.replace("**", "") for h, c in zip(header, cells)}
+            rows.setdefault(row[SKILL_TABLE_FIRST], []).append(row)
     return rows, tables
 
 
+def skill_number_problems(name: str, row: dict[str, str], skill: dict) -> list[str]:
+    """同名那一行的消耗、冷却与距离，与技能数据里那三格对不对得上；desc 那一行没有这几列的（被动技）不比。"""
+    problems = []
+    for column, key, pattern, zero in SKILL_NUMBER_COLUMNS:
+        if column not in row:
+            continue
+        cell = row[column]
+        match = pattern.match(cell)
+        want = 0 if cell == zero else int(match.group(1)) if match else None
+        have = skill.get(key)
+        if want is None:
+            problems.append(f"「{name}」的{column}写「{cell}」，数据那一格（{key}）只装得下一个数，认不出这个写法")
+        elif have != want:
+            problems.append(f"「{name}」的{column}：desc 写「{cell}」，数据里 {key} 是 {have}")
+    return problems
+
+
 def check_skill_descriptions(rep: Report) -> int:
-    """代码仓每个技能的描述与 desc 技能那几张表里同名那一行的「描述」逐字相同，返回核过的技能数。
+    """代码仓每个技能的描述、消耗、冷却与距离与 desc 技能那几张表里同名那一行一样，返回核过的技能数。
+
+    **消耗、冷却与距离**照同一行里那三列比：「无」与「—」是 0，别的照「数 单位」读。只比代码仓有的那一格（MP、回合、格），
+    desc 写成数据装不下的样子也判失败。用例里不再抄这几个数（代码仓 CONVENTIONS 的「测试」）。
 
     **按名字对，不按标识对**：desc 里没有标识那一列，名字是两边都有的那一格。代码仓每个技能的名字与描述，
     读它自己数据里写的 `nameKey` 与 `descriptionKey` 两个键，不照键的拼法猜。代码仓里有、desc 里找不到
@@ -1618,19 +1645,22 @@ def check_skill_descriptions(rep: Report) -> int:
         if not isinstance(name, str) or not isinstance(said, str):
             rep.fail(where, f"文本表里没有它的名字或描述（{name_key}、{desc_key}）")
             continue
-        found = sorted(set(rows.get(name, [])))
+        found = rows.get(name, [])
         if not found:
             rep.fail(where, f"叫「{name}」，desc 技能那几张表里没有叫这个名字的一行：desc 改了名字，文本表里的也要跟着改")
             continue
-        if len(found) > 1:
+        if len({r[SKILL_TABLE_DESC] for r in found}) > 1:
             rep.fail(where_desc, f"有几行都叫「{name}」、描述不一样，认不出代码仓那一个对的是哪一行")
             continue
         checked += 1
-        want = found[0]
+        row = found[0]
+        want = row[SKILL_TABLE_DESC]
         if said != want:
             at = next((i for i, (a, b) in enumerate(zip(said, want)) if a != b), min(len(said), len(want)))
             rep.fail(where_text, f"「{name}」（{desc_key}）的描述与 desc 那一列不一样，从第 {at + 1} 个字起："
                                  f"desc 是「{want[at:at + 20]}」，这里是「{said[at:at + 20]}」")
+        for problem in skill_number_problems(name, row, skill):
+            rep.fail(where, problem)
     return checked
 
 
@@ -1964,7 +1994,7 @@ def main() -> int:
     settlement_steps = check_settlement_steps(all_docs, rep)
     rep.note(f"结算步名覆盖量：拿 desc 那张表核了代码仓 {SETTLEMENT_CODE_REL} 里 {settlement_steps} 步")
     skill_descriptions = check_skill_descriptions(rep)
-    rep.note(f"技能描述覆盖量：拿 desc 技能那几张表核了代码仓 {skill_descriptions} 个技能的描述")
+    rep.note(f"技能描述覆盖量：拿 desc 技能那几张表核了代码仓 {skill_descriptions} 个技能的描述、消耗、冷却与距离")
     note_rows = check_ledger_note_length(all_docs, rep)
     rep.note(f"台账备注覆盖量：量 {note_rows} 行域表备注（上限 {LEDGER_NOTE_LIMIT} 字）")
     check_reachable(all_docs, rep)
