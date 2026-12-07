@@ -350,8 +350,8 @@ public IReadOnlyList<string> MissingKeys(IEnumerable<string> requiredKeys) =>
 // rules/UI/InputBindings.cs
 new Dictionary<(string, InputDeviceKind), string>
 {
-    [(InputActions.EnterInterior, InputDeviceKind.Gamepad)] =
-        "手柄没有指针，进门与其余交互点共用交互键，对象靠站位与朝向区分",
+    [(InputActions.OpenBag, InputDeviceKind.Gamepad)] = GameMenuPadWhy,
+    [(InputActions.OpenMap, InputDeviceKind.Gamepad)] = GameMenuPadWhy,
     ...
 };
 ```
