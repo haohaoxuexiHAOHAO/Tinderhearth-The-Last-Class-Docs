@@ -1,6 +1,6 @@
 ---
 type: workdoc
-status: draft
+status: approved
 owner: project
 last_verified: 2026-12-09
 ---
@@ -50,7 +50,7 @@ last_verified: 2026-12-09
 
 - [ ] 可测试：锄过的那一格点一下，播随身栏选中的种子；在长的点一下浇；熟了点一下收；枯了点一下清。都不用按住。
 - [ ] 可测试：选中的不是种子时点锄过的那一格，照旧提示手上这一格不是种子（代码仓 `rules/Economy/BaseNotices.cs` 那几条）。
-- [ ] 可测试：F 只用跟前的东西，按着也一样，不对地读条；鼠标左键指着门、委托板、床按住，读条的是指着的那一格（走近了出按键提示那一套，代码仓 `rules/Foundation/Maps/InteractPick.cs`）。
+- [ ] 可测试：F 只用跟前的东西，按着也一样，不对地读条（F 用哪一样在代码仓 `rules/Foundation/Maps/InteractPick.cs`）；鼠标左键指着门、委托板、床按住，读条的是指着的那一格。
 - [ ] 可核对：没有一处让玩家挑工具：没有工具栏，随身栏里不放工具。
 - [ ] **作者实机确认**：种、浇、收照旧顺手。
 
