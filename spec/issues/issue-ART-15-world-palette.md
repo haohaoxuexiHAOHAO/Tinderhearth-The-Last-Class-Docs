@@ -104,7 +104,7 @@ last_verified: 2026-11-29
 - **理由**：明度与冷暖都排得开 —— 冷黑、暖黑、蓝黑各有出处，灰与银也都有冷暖可挑。缺的是「哪几档会和别的东西粘在一起」，那是画法上的事、不是缺颜色。
 
 - **模糊点**：银与钢铁从哪取；`ash` 亮的那一半（5–8 档）画大件够不够。
-- **选择**：银走 `ash` 亮的那一半，5–8 档之间补了半档，暗面接 `ash` 4、3 档；钢铁走 `night`，补了第 6 档。铁就是钢，不分几种铁：反派身上那层壳在[人物](../../../desc/人物.md)里叫「钢铁的壳」、照钢画，原来的叫法「黑铁」已退役。`ice` 只管冰与玻璃。稀有度中级那一档的框随银换成 `ash 7`：低、中、高是 `copper 3`、`ash 7`、`gold 5`，读作铜、银、金。
+- **选择**：银走 `ash` 亮的那一半，5–8 档之间补了半档，暗面接 `ash` 4、3 档；钢铁走 `night`，补了第 6 档；6 档比 5 档亮出一大截、钢件又常画得大，两档之间另补了半档 `night 5.5`。铁就是钢，不分几种铁：反派身上那层壳在[人物](../../../desc/人物.md)里叫「钢铁的壳」、照钢画，原来的叫法「黑铁」已退役。`ice` 只管冰与玻璃。稀有度中级那一档的框随银换成 `ash 7`：低、中、高是 `copper 3`、`ash 7`、`gold 5`，读作铜、银、金。
 - **理由**：银几乎不带颜色（[Adobe Substance 的金属参考表](https://experienceleague.adobe.com/en/docs/substance-3d/general-knowledge/asm/metal-material-references)），而偏青的 `ice` 是冰与玻璃那一组色，拿它画银就和冰、玻璃分不开；钢要冷的理由在[像素绘制原则 · 本项目的色带口径](../../production/像素绘制原则.md)，走更蓝的 `night` 是把那一片青留给冰与玻璃。补灰只能补中点：灰那一段被 `ash`、`snow`、`stone` 三条交错占满，另做的暖暗灰候选全落在 `stone` 上（差 4.6 到 12.8），而中点不动整数档，已画的素材与按名字取的色照旧有效。`ash` 暗的那一半不补：中点贴着接地影与雪（`ash 1.5` 离 `shadow 1` 只有 5.7，`ash 4.5` 离 `snow 2` 只有 5.1）。`ash 7` 的明度 190，稀有度框逐档变亮。
 
 - **模糊点**：银与亮的石头几乎同色：`ash 5` 对 `stone 4` 只差 7.3，6、7 档对 `stone` 5、6 也只差 13 上下，银币掉在石板路上、面具挨着石墙时分不开。
@@ -178,7 +178,7 @@ last_verified: 2026-11-29
 | `python tools/palette_probe.py check flame` | 最近一对是第 2 档对 `ember 3`，44.4；第 1 档最近是 `gemred 1`，55.4 | 符合预期 |
 | `python tools/palette_probe.py check mauve` | 四档最近的都是灰（`ash`、`snow`），26.2 到 28.1 | 符合预期 |
 | `python tools/palette_probe.py check ash` | 第 2、3 档离 `shadow 2`、`shadow 3` 只有 9.0 与 15.7；5–8 档离别的色都在 18.7 以上（最近是第 8 档对 `ice 4.5`），离 `stone` 都在 21 以上；银那几个半档贴着 `snow` 的整数档，3.3 到 5.1 | 符合预期 |
-| `python tools/palette_probe.py check night` | 钢那一档（第 6 档）最近是 `ice 3.5`，15.6；第 1 档离 `skynight 1` 7.7，两条本来就一起画夜景 | 符合预期 |
+| `python tools/palette_probe.py check night` | 钢那一档（第 6 档）最近是 `ice 3.5`，15.6；半档 5.5 最近是 `ice 3`，15.6；第 1 档离 `skynight 1` 7.7，两条本来就一起画夜景 | 符合预期 |
 | `python tools/palette_probe.py check ice` | 第 1 档最近是 `water 3`，19.3；第 1.5 档最近是 `water 4`，16.9；整条最近的一对是第 2.5 档对 `water 5`，11.2（半档，只在本条里用） | 符合预期 |
 | `python tools/palette_probe.py check gold` | 整数档最近的是第 4 档对 `fruitorange 4`，13.2；第 2 档对 `cropyellow 1.5` 14.9；第 5 档最近是 `ember 6`，33.3；半档最近的是第 1.5 档对 `cropyellow 1`，8.2 | 符合预期 |
 | `python tools/palette_probe.py check sky` | 第 1 档最近是 `skin 2.5` 15.7、`soil 5` 15.8；第 2 档 `skin 3.5` 14.3；第 3 档 `stone 5` 14.5；第 4 档 `wood 6` 14.2；第 5 档 `ash 8` 20.0 | 符合预期 |
@@ -188,7 +188,7 @@ last_verified: 2026-11-29
 | 一次性脚本：作者画的那 43 张，用到旧值的不透明像素换成同名项的新值 | 共换 3234 个像素，换完再扫一遍旧值剩 0 | 通过 |
 | 一次性脚本：改过的 62 张与提交里那一版逐像素比 | 变了的像素共 4276 个，全是旧值换成同名项的新值；透明度与别的像素一个没变，尺寸一张没变 | 通过 |
 | 代码仓 `python tools/check_art.py --all` | 核了 243 张，全部通过 | 通过 |
-| `python tools/palette_probe.py` | 半档逐个等于两边整数档的中点、排在两档中间，读色板时没有报错；补了半档的那几条，相邻两档（含半档）的明度差在 13 到 28 之间，`ash` 暗的那一半没补，是 23 到 31 | 符合预期 |
+| `python tools/palette_probe.py` | 半档逐个等于两边整数档的中点、排在两档中间，读色板时没有报错；补了半档的那几条，相邻两档（含半档）的明度差在 13 到 28 之间，`ash` 暗的那一半没补，是 23 到 31；`night` 只补了 5、6 两档之间那一个，别的几档之间照旧是 22 到 34 | 符合预期 |
 | `python tools/palette_probe.py split gemred --coarse` | 只切出 `gemred` 的整数档 | 符合预期 |
 | 设计仓 `python tools/check_docs.py` | 0 项必须修复、0 条提示 | 通过 |
 | 代码仓 `python tools/verify.py` | 全部步骤通过、测试失败 0 | 通过 |
