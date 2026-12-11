@@ -30,7 +30,7 @@ last_verified: 2026-12-11
 
 - 没有钱：世界状态（`rules/Economy/WorldState.cs`）里没有钱包，也没有债。存档分片有六个（`rules/Economy/WorldShards.cs`），版本号是 5（`rules/Foundation/Save/SaveFile.cs`）。
 - 东西没有价：`data/items/` 下 34 份物品定义的 `basePriceCopper` 都是 null，稀有度三档（`data/item_rarities/`）与旧的六个品质值（`data/item_qualities/`）的 `basePriceFactor` 也都是 null。
-- 种子只从调试键 `G` 来（`src/World/Base/BaseField.cs` 的 `GiveSeedBatch`）；`rules/Economy/SeedBatches.cs` 写明能买种子之后跟着那个键一起删。
+- 种子只从调试键 `G` 来（`src/World/Base/BaseField.cs` 的 `GiveSeedBatch`）；规则层放种子的那一份脚手架（`SeedBatches`）写明能买种子之后跟着那个键一起删。
 - 押金只写在委托板上、记进一趟的账（`rules/Combat/CommissionContent.cs` 的 `DepositOf`，`rules/Combat/ExpeditionSettlement.cs`），不扣也不退；接得下那一道不查押金（`rules/Combat/CommissionAcceptance.cs`）。委托模板上的报酬（`data/commissions/` 下的 `rewardCopper`）没有人读。
 - 出征结束那一屏「钱与物品」「押金」两行写「暂无」（`rules/Combat/ExpeditionResultPage.cs`）。
 - 结算里「债务计息」是空步（`rules/Economy/StandardSettlement.cs`）。
@@ -97,7 +97,7 @@ last_verified: 2026-12-11
 **验收标准**：
 
 - [ ] 可观察：家旁边一个货物箱，走到跟前按 F 打开：箱里的网格与背包的网格各一张，点箱里一堆、再点背包里一处，就拿过去（[经营规则 · 背包与仓库](../../desc/经营规则.md)）。
-- [ ] 可测试：没有往箱里放的入口（[`背包系统` · 满了怎么办](../design/背包系统.md)）；背包放不下就不拿，那一堆留在箱里，即时提示那一行写为什么。
+- [x] 可测试：没有往箱里放的入口（[`背包系统` · 满了怎么办](../design/背包系统.md)）；背包放不下就不拿，那一堆留在箱里，即时提示那一行写为什么。
 - [x] 可测试：货物箱进存档，装不满（假设，见「技术考虑」）。
 - [ ] 可观察：箱里东西多了往下多一行。
 - [ ] **作者实机确认**：订了种子之后打开货物箱，把种子拿进背包，播下去。
@@ -133,8 +133,8 @@ last_verified: 2026-12-11
 
 **验收标准**：
 
-- [ ] 可测试：`G` 不再往背包里放种子，`rules/Economy/SeedBatches.cs` 跟着删；按一下往主角的钱包里加一笔，加多少写在配置里。
-- [ ] 可核对：[一块地能种出东西](../reference/godot/一块地能种出东西.md)里按 `G` 拿种子的那几行改成订货。
+- [x] 可测试：`G` 不再往背包里放种子，规则层放种子的那一份脚手架（`SeedBatches`）跟着删；按一下往主角的钱包里加一笔，加多少写在配置里。
+- [x] 可核对：[一块地能种出东西](../reference/godot/一块地能种出东西.md)里按 `G` 拿种子的那几行改成订货。
 - [ ] **作者实机确认**：按一下 `G`，背包页上的钱多了那一笔。
 
 ### US-009：钱转起来的端到端
