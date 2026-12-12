@@ -18,7 +18,7 @@ last_verified: 2026-12-12
 
 ## 依赖
 
-无，只卡作者：上层件画齐，「待确认」的几条有答案。
+只卡作者：上层件画齐。换上去的那份需求要按 [`ART-44`](./issue-ART-44-font-and-latin-sheet.md) 定下的字排行高、按钮高与一页放几行；界面件不用为它重画，按钮、输入框、名字带与列表行竖着都能拉。
 
 ## 验收标准
 
@@ -27,10 +27,10 @@ last_verified: 2026-12-12
 - [x] 左右明暗：滚动条两头的箭头格改成左右对称，横滑条的钮改成上亮下暗；竖滑条的钮与金色段左亮右暗是这样设计的；两个钮上铆钉的亮点在一边，不改。
 - [x] slots 的里框挪正、带字按钮的面与下沿亮一档：作者照修正版改进了原图，逐像素一样。
 - [x] 顶层页签四态：作者补了不可用那一张（tab4），选中那张的底边也照另外三张切了角。
-- [ ] 格子补成 22×22：放回的 grid1、grid2 去掉了左边那道暗边，还是 21×21；照这一版补出的 `grid1-修正`、`grid2-修正` 等作者看。
+- [x] 格子补成 22×22：作者照修正版改了 grid1、grid2，逐像素一样；grid1 按 2/3/2/2 切，拉开均匀；几张格子状态图跟它一样大。
 - [x] 还缺的基础件：作者看过草稿，并进 `ui-component/`；详情框那一格不要了（物品说明那一列不放图）。
 - [ ] 上层件画齐（下面「还缺的」）。
-- [ ] 「待确认」的几条有答案。
+- [x] 「待确认」的几条有答案：格子用 22×22。
 - [ ] 写「换上新界面件」需求，作者实机确认整套。
 
 ## 笔记
@@ -58,10 +58,10 @@ last_verified: 2026-12-12
 | `grid-rarity-ring` | 稀有度那一圈：纯白，代码按那一档的显示色染，叠在格子上 | `kit/rarity_edge` | — | 3/3/3/3 |
 | `checkbox-off`、`checkbox-on` | 勾选框 | `kit/check_off`、`kit/check_on` | — | 不拉 |
 | `thin-scroll-bar-track`、`thin-scroll-bar-thumb` | 文字区 6 宽的细滚动条 | `kit/scroll_slim_track`、`kit/scroll_slim_knob` | — | 0/3/0/3，竖着拉 |
-| `list-row-selected`、`list-row-hover` | 列表行：选中、悬停；悬停只有一圈边，能叠在选中行上 | `kit/row_selected`、`kit/row_focus` | — | 4/0/4/0，横着拉 |
+| `list-row-selected`、`list-row-hover` | 列表行：选中、悬停；悬停只有一圈边，能叠在选中行上 | `kit/row_selected`、`kit/row_focus` | — | 4/1/4/1，横竖都能拉 |
 | `name-tag` | 名字带：金底，字取 `outline 1` | `kit/box_title` | 四周各 3 | 3/3/3/3 |
 | `divider-thin-dark-h`、`-v`，`divider-thin-light-h`、`-v` | 深底、浅底上的细分隔线 | `kit/divider_*` | — | 横的 2/0/2/0，竖的 0/2/0/2 |
-| `socket`、`socket-locked` | 宝石孔、还没开的孔 | `kit/socket_open`、`kit/socket_locked` | 正中 16×16 | 不拉 |
+| `socket`、`socket-locked` | 宝石孔、还没开的孔：圆的，外圈上半亮、下半暗；没开的孔里是 grid2 那把锁，摆在同一个位置 | `kit/socket_open`、`kit/socket_locked` | 正中的圆孔，最宽 14 | 不拉 |
 | `text-field`、`text-field-focus` | 起名那一页的输入框：平常、正在输入；光标那一竖由代码画 | 新加 | 四周各 3 | 3/3/3/3 |
 | `hint-frame` | 引导提示框：浅底、圆角、没尾巴，跟气泡分得开 | `world/hint_frame` | 四周各 4 | 4/4/4/4 |
 | `progress-bar` | 资源条的槽 | `hud/bar_track` | 4/3/4/3 | 4/3/4/3 |
@@ -94,8 +94,3 @@ last_verified: 2026-12-12
 - 资源条：生命、法力、经验的填充与扣血时先留下的那一截，加前面的小标签；槽已经有了。
 - 主菜单那一列：用面板与按钮拼，不另画。
 - 标题绸带：装饰件，旧的那张是作者以前画的，要不要重画看作者。
-
-### 待确认
-
-- 格子用 22 还是 21：21×21 里面 17 宽、16 高，16 的图放不到正中；游戏里的网格按 22 一格排（代码仓 `rules/UI/UIMetrics.cs` 的 `Cell`）。
-- 字体另记在 `ART-44`。
