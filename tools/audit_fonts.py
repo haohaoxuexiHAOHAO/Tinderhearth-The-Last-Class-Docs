@@ -287,7 +287,7 @@ CANDIDATES: list[Candidate] = [
             url="https://raw.githubusercontent.com/SolidZORO/zpix-pixel-font/master/README.md",
             kind="非开源，商业需逐产品付费授权",
             marks=["用于 单个商业产品", "禁止对本字体进行修改", "拆分"],
-            sha256="2de8b7b6b98ef2be263b0bf4fc92d53574f71de2d3c68fca8563c766a3095a37",
+            sha256="2f0095e9036613cc308bad7642934b94eab594eccbbd540845d03696024c2aed",
             label="授权声明（仓库无 LICENSE 文件，声明在 README）",
         )],
         verdict="因许可证出局，不量覆盖",
