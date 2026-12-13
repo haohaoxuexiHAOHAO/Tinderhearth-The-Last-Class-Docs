@@ -2,7 +2,7 @@
 type: workdoc
 status: draft
 owner: project
-last_verified: 2026-11-12
+last_verified: 2026-12-13
 ---
 
 # ENG-50：能锄的那一片不压在水与崖上
@@ -18,7 +18,6 @@ last_verified: 2026-11-12
 ## 依赖
 
 - `ENG-43`：崖那两层的接线在那一条。
-- `GP-178`：背包那一份与搭游戏框架的那几份需求收尾之前不改代码；能锄的那一片框在代码仓 `src/World/Base/BaseField.cs` 里，背包那一份正在改这个脚本。
 
 ## 验收标准
 

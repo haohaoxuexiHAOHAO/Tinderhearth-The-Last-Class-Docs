@@ -2,7 +2,7 @@
 type: workdoc
 status: draft
 owner: project
-last_verified: 2026-11-12
+last_verified: 2026-12-13
 ---
 
 # ENG-45：图块表进代码仓，排法只写在一处
@@ -17,7 +17,6 @@ last_verified: 2026-11-12
 
 ## 依赖
 
-- `GP-156`：背包那一份与搭游戏框架的那几份需求收尾之前不改代码，一天的预算排在它前面，理由在那份需求的「概述」里。
 - 作者：开工时把工作区根的 `total_texture.png` 放进代码仓 `res://assets/self-drawn/tiles/outdoor_summer.png`，在 Godot 里导入一次。
 
 ## 验收标准
