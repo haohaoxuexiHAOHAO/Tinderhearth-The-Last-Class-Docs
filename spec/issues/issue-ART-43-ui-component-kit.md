@@ -30,7 +30,8 @@ last_verified: 2026-12-17
 - [x] 格子补成 22×22：作者照修正版改了 grid1、grid2，逐像素一样；grid1 按 2/3/2/2 切，拉开均匀；几张格子状态图跟它一样大。
 - [x] 还缺的基础件：作者看过草稿，并进 `ui-component/`；详情框那一格不要了（物品说明那一列不放图）。
 - [x] 资源条：生命、法力、经验、精力四条，作者拿 progress-bar 当模板画在 `ui-high-component/`；空的那条跟模板拉开逐像素一样，填充每一列（竖条每一行）一样；精力条从下往上涨，空着的那截是 `rust 2`。
-- [x] 小号资源条：横的三条 10 高、竖的一条 12 宽（`ui-high-component/small-resource-bar1`–`4`），头顶的血条用 small-resource-bar1；填充每一列（竖条每一行）一样，一半那条跟满的那条同一位置逐像素一样。横的三条槽里放填充的那一片是透明的，问在[换上新界面件 · 待确认问题](../prd-ui-kit-swap.md)。
+- [x] 小号资源条：横的三条 10 高、竖的一条 12 宽（`ui-high-component/small-resource-bar1`–`4`），头顶的血条用 small-resource-bar1；填充每一列（竖条每一行）一样，一半那条跟满的那条同一位置逐像素一样。槽里放填充的那一片都是 `rust 2`，跟默认大小那几条一样。
+- [x] slots4：不可用那一态，是 slots3 原样换到 soil 那条色带，形状与中间透明的那一块都一样。
 - [x] 随身栏与技能栏：slots 挨着排成一条、不垫底（`ui-high-component/inventory-slot.png`，上表）；随身栏改成八格跟着换界面件那一份做（`UI-83`）。
 - [x] slots 三态的中间 16×16 都透明，露出底下的画面：slots2、slots3 只挖掉了中间那 256 个 `ember 2.5`，别处跟上一版逐像素一样；slots3 跟随身栏那张里的每一格逐像素一样。
 - [x] 背包页：`ui-high-component/Inventory.png` 是格式参考，跟背包页现在的排法一样（格子挨着、没开的用 grid2、大东西用 grid1 照 2/3/2/2 拉开，三块都逐像素一样）；背包页上随身栏那一排照旧用 22 的格子、单独一行。
@@ -59,7 +60,7 @@ last_verified: 2026-12-17
 | `icon-button1`–`icon-button3` 与 `button4` | 图标按钮的底，比带字按钮深一档（第一批的 button1–3）：icon-button3 常态，icon-button2 悬停与焦点，icon-button1 按下（图标往下挪一格），不可用跟带字按钮共用 button4；按钮图标放正中 | `kit/iconbutton_*` | 按钮面 20×16 | 不拉 |
 | `tab1`–`tab4` | 顶层页签：tab1 选中，tab2 悬停与焦点，tab3 没选中，tab4 不可用；20×21，四张同一个外形，靠底色分；图标放 (2,2) | `kit/tab_*` | 16×16 | 2/2/2/2 |
 | `grid1`、`grid2` | 背包、仓库、宝物栏的一格；还没开的一格，不拉 | `kit/slot_normal`、`kit/slot_locked` | 16×16，在 (3,3) | 2/3/2/2 |
-| `slots1`–`slots3` | 随身栏、技能栏那一排：slots3 常态，slots2 悬停，slots1 选中（手里拿着的那一格）；被指着的选中格照旧显示选中。里框是紧贴中间的三道线，中间 16×16 透明 | `kit/slot_normal` 加 `kit/slot_select` | 四周各 8 | 8/8/8/8 |
+| `slots1`–`slots4` | 随身栏、技能栏那一排：slots3 常态，slots2 悬停，slots1 选中（手里拿着的那一格），slots4 不可用（技能栏上这一回合放不了的技能）；被指着的选中格照旧显示选中。里框是紧贴中间的三道线，中间 16×16 透明 | `kit/slot_normal` 加 `kit/slot_select` | 四周各 8 | 8/8/8/8 |
 | `grid-hover`、`grid-held`、`grid-disabled` | 背包格子的悬停与焦点、拿起来的那一堆、暂时用不了；跟 22×22 的 grid1 同一个外形 | `kit/slot_focus`（原来是叠在格子上的一圈，这里是一整张）、`kit/slot_held`、`kit/slot_disabled` | 16×16，在 (3,3) | 2/3/2/2 |
 | `grid-rarity-ring` | 稀有度那一圈：纯白，代码按那一档的显示色染，叠在格子上 | `kit/rarity_edge` | — | 3/3/3/3 |
 | `checkbox-off`、`checkbox-on` | 勾选框 | `kit/check_off`、`kit/check_on` | — | 不拉 |
@@ -72,7 +73,7 @@ last_verified: 2026-12-17
 | `hint-frame` | 引导提示框：浅底、圆角、没尾巴，跟气泡分得开 | `world/hint_frame` | 四周各 4 | 4/4/4/4 |
 | `progress-bar` | 默认大小那几条资源条的槽，精力条也用它 | 新加 | 4/3/4/3 | 4/3/4/3 |
 | `ui-high-component/resource-bar1`–`resource-bar3` | 生命、法力、经验三条横的资源条，16 高，留给角色面板那几页；每张上中下是满、一半、空三态的样子 | 新加 | 槽里，条 64×16 时 56×10 | 槽是 progress-bar 拉开；填充从满的那条槽里切出，每一列一样，只横着拉，条高定在 16 |
-| `ui-high-component/small-resource-bar1`–`small-resource-bar3` | 小号的生命、法力、经验三条，10 高；头顶的血条用 small-resource-bar1；每张上中下是满、一半、空 | `hud/bar_track`、`hud/bar_fill_hp`、`bar_fill_mp`、`bar_fill_xp` | 槽里，条 64×10 时 56×4 | 左右各 4，只横着拉，条高定在 10；填充从满的那条里切出，每一列一样；槽里放填充的那一片是透明的 |
+| `ui-high-component/small-resource-bar1`–`small-resource-bar3` | 小号的生命、法力、经验三条，10 高；头顶的血条用 small-resource-bar1；每张上中下是满、一半、空 | `hud/bar_track`、`hud/bar_fill_hp`、`bar_fill_mp`、`bar_fill_xp` | 槽里，条 64×10 时 56×4 | 左右各 4，只横着拉，条高定在 10；填充从满的那条里切出，每一列一样 |
 | `ui-high-component/small-resource-bar4` | 小号的竖条，12 宽；左中右是满、一半、空 | 新加 | 槽里，条 12×64 时 4×58 | 上下各 3，只竖着拉，条宽定在 12；填充从满的那条里切出，每一行一样 |
 | `ui-high-component/inventory-slot` | 随身栏：八格 slots 挨着排成一条，不垫底，256×32；技能栏照同样排 | `hud/actionbar_frame`（不再要） | 每格往右 32 | 不拉，照格数拼 |
 | `ui-high-component/interface-basic-info-panel` | 右上角那一块：季节、天气、第几天与时刻、钱 | 代码临时摆的四行字坐的 `kit/frame_thin_dark` | 见下面「右上角那一块」 | 不拉，139×52 原样用 |
@@ -114,7 +115,7 @@ last_verified: 2026-12-17
 - 页签 20×21，现在那套是 20×20；带字按钮 24 高；图标按钮 24×24，现在那套是 16×16。
 - 顶层页签四态同一个外形，选中那一张底下两角也切掉、像牌子一样放在面板上，靠底色认；约定写选中那张方底、接进面板。
 - 字写在 `ember 2.5` 的底上（tab2 拉宽当子页签、深色说明框、主窗口中间）用纯白 `highlight 2`（5.59:1）；`sky 5` 在那一档上只有 4.06:1。代码仓 `rules/UI/HudPalette.cs` 要多一档字色。
-- 资源条的槽里放填充的那一块是 `rust 2`，小号的三条横条是透明的（上表），代码现在按 `ember 3` 认（同一个文件的 `GaugeChannel`）。
+- 资源条的槽里放填充的那一块是 `rust 2`，代码现在按 `ember 3` 认（同一个文件的 `GaugeChannel`）。
 - 头顶的血条用小号那一条，照旧 10 高；精力条 16 宽，现在是 13 宽（代码仓 `rules/UI/HudLayout.cs`）；长度照旧由代码定。填充是几道平的色带，按数值从一头裁平，没有约定里那个斜切的头；每一列一样，约定里追的时候中段往前流，在这几条上看不出来。
 - 扣减时直接扣到新的长度，不留约定里那一截浅色：各条共用的 `hud/bar_fill_lag` 与代码里画它的那一层（代码仓 `src/UI/GaugeBar.cs`）换的时候一起删。
 - 物品说明（背包页、订货页、收购页右边那一列）不放图，也不要框，从名字开始写，件数看格子角上：那一样在左边格子里正指着或亮着。技能说明照 desc 显示图标，图直接放在说明框上、不加框。[界面系统](../../design/界面系统.md)里背包页那一节写的是头上一格图、件数写在图的右下角，约定的尺寸阶梯里有「详情框那一格」，换的时候一起改。
