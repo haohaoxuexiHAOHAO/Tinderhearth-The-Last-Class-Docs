@@ -30,7 +30,7 @@ last_verified: 2026-12-17
 - [x] 格子补成 22×22：作者照修正版改了 grid1、grid2，逐像素一样；grid1 按 2/3/2/2 切，拉开均匀；几张格子状态图跟它一样大。
 - [x] 还缺的基础件：作者看过草稿，并进 `ui-component/`；详情框那一格不要了（物品说明那一列不放图）。
 - [x] 资源条：生命、法力、经验、精力四条，作者拿 progress-bar 当模板画在 `ui-high-component/`；空的那条跟模板拉开逐像素一样，填充每一列（竖条每一行）一样；精力条从下往上涨，空着的那截是 `rust 2`。
-- [x] 随身栏与技能栏：十格 slots 挨着排成一条、不垫底（`ui-high-component/inventory-slot.png`，上表）；格数改十格归 `UI-84`。
+- [x] 随身栏与技能栏：slots 挨着排成一条、不垫底（`ui-high-component/inventory-slot.png`，上表）；随身栏改成八格归 `UI-84`。
 - [ ] slots 三态的中间 16×16 都透明，露出底下的画面：slots1 已改；slots2、slots3 照 `ui-component/` 里的 `slots2-修正.png`、`slots3-修正.png` 改（只挖掉中间那 256 个 `ember 2.5`，别处没动；slots3 那张跟随身栏那张里的每一格逐像素一样）。
 - [x] 背包页：`ui-high-component/Inventory.png` 是格式参考，跟背包页现在的排法一样（格子挨着、没开的用 grid2、大东西用 grid1 照 2/3/2/2 拉开，三块都逐像素一样）；背包页上随身栏那一排照旧用 22 的格子、单独一行。
 - [x] 素材清单里上表以外的几件定了怎么处理（下面「素材清单里其余几件」）。
@@ -71,7 +71,7 @@ last_verified: 2026-12-17
 | `hint-frame` | 引导提示框：浅底、圆角、没尾巴，跟气泡分得开 | `world/hint_frame` | 四周各 4 | 4/4/4/4 |
 | `progress-bar` | 资源条的槽 | `hud/bar_track` | 4/3/4/3 | 4/3/4/3 |
 | `ui-high-component/resource-bar1`–`resource-bar3` | 生命、法力、经验三条横的资源条；每张上中下是满、一半、空三态的样子 | `hud/bar_fill_hp`、`bar_fill_mp`、`bar_fill_xp` | 槽里，条 64×16 时 56×10 | 槽是 progress-bar 拉开；填充从满的那条槽里切出，每一列一样，只横着拉，条高定在 16 |
-| `ui-high-component/inventory-slot` | 随身栏：十格 slots 挨着排成一条，不垫底，320×32；技能栏照同样排 | `hud/actionbar_frame`（不再要） | 每格往右 32 | 不拉，照格数拼 |
+| `ui-high-component/inventory-slot` | 随身栏：slots 挨着排成一条，不垫底；作者画了十格的样子，游戏里八格（`UI-84`）是 256×32；技能栏照同样排 | `hud/actionbar_frame`（不再要） | 每格往右 32 | 不拉，照格数拼 |
 | `ui-high-component/interface-basic-info-panel` | 右上角那一块：季节、天气、第几天与时刻、钱 | 代码临时摆的四行字坐的 `kit/frame_thin_dark` | 见下面「右上角那一块」 | 不拉，139×52 原样用 |
 | `ui-high-component/resource-bar4` | 经营侧竖着的精力条，从下往上涨；左中右是满、一半、空 | `hud/vigor_tube_track`、`hud/vigor_tube_fill` | 槽里，条 16×64 时 8×58 | 槽是 progress-bar 拉高；液面从满的那条槽里切出，每一行一样，只竖着拉，条宽定在 16 |
 | `divider-line-left`、`-center`、`-right` | 标题下面、两组之间的装饰线：左右两段各拉自己那截杆子，中间那块原样放正中；两段紧挨菱形的那一列跟中间那块头尾一列是同一列，拼的时候中间那块左右各压住一列 | 新加 | — | 左段 6/0/12/0，右段 12/0/6/0 |
