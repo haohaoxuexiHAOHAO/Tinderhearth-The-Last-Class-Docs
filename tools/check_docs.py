@@ -75,8 +75,8 @@ LONGLIVED_TYPES = {"system": "系统", "model": "模型"}
 SYSTEM_HOME = "design/"            # type: system 必须直接落在这里
 PROPOSAL_HOME = "design/proposals/"  # type: design 必须落在这里
 
-# 提案的骨架（templates/DESIGN.md 是这一行人读的权威源）。这一行是它的可执行副本 ——
-# 改模板的人要回来改这里，这是承认得起的一处重复：不复制就没有守卫。
+# 提案的骨架。提案这一类不再新写、DESIGN 模板已撤（DOC-171），这一行留着判剩下的那一份；
+# 那一份删掉时，连这一行、`type: design` 与 PROPOSAL_HOME 一起删。
 # 末尾允许追加以「附录」开头的小节，别的都不许多、不许少、不许换顺序。
 DESIGN_SECTIONS = ("摘要", "背景与动机", "上游约束", "当前事实与证据", "设计",
                    "理由与取舍", "兼容性", "实现与过渡", "边界与非目标", "验收", "下游同步")
@@ -617,7 +617,7 @@ def check_skeleton(doc: Doc, rep: Report) -> None:
     got = [l[3:].strip() for l in doc.text.splitlines() if l.startswith("## ")]
     head, tail = got[: len(want)], got[len(want):]
     if tuple(head) != want:
-        rep.fail(doc.rel, f"二级标题不符合骨架（DESIGN 模板）：\n"
+        rep.fail(doc.rel, f"二级标题不符合提案的骨架（本文件的 DESIGN_SECTIONS）：\n"
                           f"        应为：{' / '.join(want)}\n"
                           f"        实为：{' / '.join(got) or '（没有二级标题）'}")
         return

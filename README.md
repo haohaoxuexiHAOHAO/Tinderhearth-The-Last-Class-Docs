@@ -74,8 +74,8 @@ last_verified: 2026-12-05
 
 以下 `python tools/...` 命令都从**设计仓库根目录**运行；从工作区根目录运行时，在路径前加 `Tinderhearth-The-Last-Class-Docs/`。流程规则在 [WORKFLOW](./WORKFLOW.md)，这里只列入口。
 
-- 提需求：只说目标、现状、验收和非目标就行，执行者用 `/prd` 问清剩下的，写进 [spec/](./spec/README.md)。
-- 模板：[PRD](./templates/PRD.md)、[系统文档](./templates/SYSTEM.md)、[提案](./templates/DESIGN.md)、[ADR](./templates/ADR.md)、[条目](./templates/ISSUE.md)；体裁怎么选见 [ADR-0010](./decisions/ADR-0010-文档体裁与系统文档归位.md)。
+- 提需求：只说要什么、不要什么就行，执行者用 `/prd` 在对话里问清剩下的，写进 [spec/](./spec/README.md)。
+- 模板：[PRD](./templates/PRD.md)、[系统文档](./templates/SYSTEM.md)、[ADR](./templates/ADR.md)、[条目](./templates/ISSUE.md)；体裁怎么选见 [ADR-0010](./decisions/ADR-0010-文档体裁与系统文档归位.md)。
 - `python tools/check_docs.py`：文件头、断链、入口可达、单一台账、引用纪律与工作区行尾，退出码非零就有必须修复的问题。`--report` 只打规模趋势表；`--fix-eol` 照 `.gitattributes` 改回行尾。
 - `python tools/ship.py`：跑两个仓的检查，过了就提交推送，用法写在它开头。
 - `python tools/rewire_links.py <计划.json>`：删一批文档之前，把还活着的文档里指向它们的链接改掉。
