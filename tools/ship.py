@@ -51,10 +51,16 @@ WORKSPACE_TEMP = (DOCS_ROOT.parent / "temp").resolve()
 BRANCH = "main"
 # 第一行：模块名里不许有冒号，后面紧跟全角冒号与简述。半角冒号是最常见的写错。
 SUBJECT_RE = re.compile(r"^[^：:\s][^：:]*：\S")
-# 连 GitHub 偶尔被拒（publickey）或卡住，重试能过；超时选项让卡住的连接自己断开。
+# 连 GitHub 偶尔断开或卡住，重试能过。远端走 HTTPS：传得太慢就自己断开；不弹登录框，凭据由 Git 的凭据管理器给，
+# 凭据失效时 git 直接报错，到终端里跑一次 git fetch 登录。
 NET_RETRIES = 3
 NET_WAITS = (5, 15)
-SSH_COMMAND = "ssh -o ConnectTimeout=20 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o BatchMode=yes"
+HTTP_ENV = {
+    "GIT_HTTP_LOW_SPEED_LIMIT": "1000",  # 字节每秒
+    "GIT_HTTP_LOW_SPEED_TIME": "20",  # 秒：低于上面那个速度这么久就断开
+    "GIT_TERMINAL_PROMPT": "0",
+    "GCM_INTERACTIVE": "never",
+}
 # 推完之后远端要过几秒才报新的 HEAD。
 REMOTE_CHECKS = 4
 REMOTE_WAIT = 5
@@ -86,7 +92,8 @@ def say(tag: str, text: str) -> None:
 
 def git_env() -> dict[str, str]:
     env = dict(os.environ)
-    env.setdefault("GIT_SSH_COMMAND", SSH_COMMAND)
+    for key, value in HTTP_ENV.items():
+        env.setdefault(key, value)
     return env
 
 

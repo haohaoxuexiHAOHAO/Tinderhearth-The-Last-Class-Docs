@@ -21,9 +21,9 @@ last_verified: 2026-12-19
 
 ### US-002：面板与框换成新件
 
-- [ ] 游戏菜单与几个大页的外框是 `main-window-frame`；放格子的那一块是 `inner-panel`；子页签下面的内容区与对话框是 `parchment-display-board`；战斗日志与技能说明用浅色说明框；页签名的小弹层用深色那张；HUD 各块的底是 `outer-panel`（随身栏与右上角那一块除外）
-- [ ] 羊皮纸边上的装饰照 [ART-43 · 羊皮纸边上的装饰：随机撒](./issues/issue-ART-43-ui-component-kit.md)：四个角原样，每一处装饰整处搬到随机位置、不拉长不切半；同一块板每次打开都一样，换一块板不一样
-- [ ] 每一段长短的范围在一份资源里，由作者在检查器里填；没填或填反，载入就报
+- [x] 游戏菜单与几个大页的外框是 `main-window-frame`；放格子的那一块是 `inner-panel`；子页签下面的内容区与对话框是 `parchment-display-board`；战斗日志与技能说明用浅色说明框；页签名的小弹层用深色那张；HUD 各块的底是 `outer-panel`（随身栏与右上角那一块除外）
+- [x] 羊皮纸边上的装饰照 [ART-43 · 羊皮纸边上的装饰：随机撒](./issues/issue-ART-43-ui-component-kit.md)：四个角原样，每一处装饰整处搬到随机位置、不拉长不切半；同一块板每次打开都一样，换一块板不一样
+- [x] 每一段长短的范围在一份资源里，由作者在检查器里填；没填或填反，载入就报
 - [ ] 每一处字与底的对比度到 4.5:1（不可用的控件除外）；字色配哪一档底，重写进[界面绘制约定 · 排版：间距、行宽、行距与字色](../production/界面绘制约定.md)那张表
 - [ ] 作者实机：翻游戏菜单每一页，打开战斗日志与技能说明，框都是新的、字读得清；羊皮纸关了再开一样，换一页不一样
 
@@ -146,7 +146,8 @@ last_verified: 2026-12-19
 - **资源条**：`src/UI/GaugeBar.cs` 现在按 `ember 3` 认放填充的那一片（`rules/UI/HudPalette.cs` 的 `GaugeChannel`），新槽里是 `rust 2`。扣减那一截浅色连同它的件删掉；填充每一列一样，中段往前流看不出，也删；精力条液面同理。
 - **随身栏八格**：格数只在 `rules/UI/CarrySlots.cs`；`rules/UI/InputBindings.cs` 只认到 6，多一格载入就抛；背包页上随身栏那一排现在照背包宽排（`rules/Economy/BagPage.cs`、`rules/UI/BagPageLayout.cs`），初级背包 6 宽比八格窄，改成照页面宽排；C7 是 14 种比 20 格，正好 70%，在下限上，预期种类再少一种就不过。
 - **技能图标**：照 `src/UI/StatusIcon.cs`、`rules/UI/PictureSetCheck.cs` 那一套接，跟状态小图标、小头像配在同一处；技能栏与说明框（`src/UI/SkillInfoDialog.cs`）用同一份。在册的技能是代码仓 `data/skills/` 里那几份，凝聚屏障与紧急治疗还不在，那两格先不配，配了会报不在册。
-- **羊皮纸**：自带的九宫格（`StyleBoxTexture`）只会拉或铺。打算写一个覆写 `_draw` 的 `StyleBox` 挂进主题，作者搭的那几个用 `ContentInset` 的对话框（基地两个、讨伐一个）不用换节点，种子按 `get_current_item_drawn` 取正在画的节点（[StyleBox 文档](https://docs.godotengine.org/en/stable/classes/class_stylebox.html)）。4.7.2 上待实测；不通就退回一个专门的控件，那时作者那几个对话框要换节点，先跟作者说。范围放在一份资源里，代码不留能用的默认值。
+- **羊皮纸**：代码仓 `src/UI/ParchmentBox.cs` 覆写 `StyleBox._Draw`，挂进主题的 `ContentInset` 与 `DialogFrame`，作者搭的那几个对话框不用换节点；4.7.2 上实测画得出，录帧核过四个角、四条边与中间都对得上源图。认图与每条边怎么排在 `rules/UI/Parchment.cs`；种子取正在画的节点上 `parchment_board` 那一项（游戏菜单一页一个值），没有就取节点路径。角与范围在素材资源羊皮纸那一格（`src/UI/ParchmentPiece.cs`），怎么调在[界面件怎么交、怎么换](../reference/godot/界面件怎么交、怎么换.md)。
+- **强调标记**：浅底那一档 `ember 2` 在羊皮纸的 `soil 8` 上 4.48:1，差一点到 4.5:1，跟字色那一格一起定。
 - **右上角的季节格与天气格**：作者那张图里各画着一个样子，代码把这一季、这一天的图标盖上去；两种图标都整格不透明，盖得满。
 - **顺序**：背包格子排在随身栏前面，背包页上随身栏那一排用的是 22 的格子；讨伐排在随身栏后面，技能栏跟随身栏用同一组 slots。
 
