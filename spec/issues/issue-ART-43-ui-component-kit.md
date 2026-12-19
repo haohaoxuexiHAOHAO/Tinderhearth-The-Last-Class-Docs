@@ -124,7 +124,7 @@ last_verified: 2026-12-17
 
 拿游戏里现在那一套的素材清单（代码仓 `rules/UI/UIArtManifest.cs`）逐件比，上表以外的这样处理，不另画：
 
-- 角色面板左栏的浅底小盒子（个人介绍、数值区，现在的 `kit/box`）用浅色说明框 `suspension-information-display-panel`。
+- 角色面板左栏的浅底小盒子（个人介绍、数值区）用浅色说明框 `suspension-information-display-panel`。
 - 主菜单那一列用面板与按钮拼。
 - 资源条前面的小标签（生命、法力、精力）与标题绸带先用旧的，换上去看着不搭再画。
 
