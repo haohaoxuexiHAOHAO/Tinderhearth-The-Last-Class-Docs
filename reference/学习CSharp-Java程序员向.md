@@ -578,11 +578,11 @@ throw new ArgumentException(
 // rules/Economy/CropDefinition.cs：{} 里可以是表达式，不只是变量
 $"要么落在 0 到 {RipeStage - 1} 之间（退回成熟那一阶段等于无限收获），实际 {value}"
 
-// tests/UI/HudTests.cs：带格式说明符
-$"HUD 占屏 {share:P1}，超过一成就开始挤中间那块"     // :P1 = 百分比、1 位小数
+// tests/UI/ContrastTests.cs：带格式说明符
+$"{use}：{inkName}（{ink.Name}）在 {piece} 的底上只有 {ratio:0.00}:1"     // :0.00 = 保留两位小数
 ```
 
-对照 Java：Java 常用 `+`、`String.format(...)` 或 `"%s".formatted(...)`；文本块解决多行字面量，不等同于字符串插值。C# 的 `$"{x}"` 可直接嵌入表达式，`:P1` 这类是**格式说明符**。
+对照 Java：Java 常用 `+`、`String.format(...)` 或 `"%s".formatted(...)`；文本块解决多行字面量，不等同于字符串插值。C# 的 `$"{x}"` 可直接嵌入表达式，`:0.00` 这类是**格式说明符**。
 
 ### `const` 与 `static readonly`
 
