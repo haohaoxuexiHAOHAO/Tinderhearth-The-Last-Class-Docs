@@ -17,7 +17,7 @@ last_verified: 2026-12-19
 - [ ] `python tools/ui_art.py --list` 打出的尺寸、切线与用途，跟 ART-43「每一件」那张表逐件对得上
 - [ ] 那张表「换掉现在哪件」那一列的旧件，从 `assets/self-drawn/ui/`、素材清单与素材资源里都删掉；表外那几样照旧（[ART-43 · 素材清单里其余几件](./issues/issue-ART-43-ui-component-kit.md)）
 - [ ] 代码仓 `python tools/check_art.py` 对新件 0 处问题
-- [ ] 素材资源里拿掉一件、换一张尺寸不对的，载入时一次全报，点名哪一件、该多大
+- [x] 素材资源里拿掉一件、换一张尺寸不对的，载入时一次全报，点名哪一件、该多大
 
 ### US-002：面板与框换成新件
 
@@ -138,7 +138,7 @@ last_verified: 2026-12-19
 - **尺寸变了要连着改的排版常量**，`tests/UI/` 有用例按尺寸把件与常量绑在一起，会先红在那里：
   - 页签 20×20 变 20×21：`rules/UI/GameMenuLayout.cs` 的页签尺寸拆成宽与高
   - 随身栏与技能栏的格子 32、背包网格照旧 22：`rules/UI/UIMetrics.cs` 的 `Cell` 分成两个数；随身栏那条不垫底、格子挨着，`rules/UI/HudLayout.cs` 里两头、上下边距与格距跟着改
-  - HUD 各块内边距 4 变 8；头像框 20 变 32；精力条 13 宽变 16
+  - HUD 各块内边距 4 变 8，右上角那一块上下先留 4（留 8 可读横带不够，`rules/UI/HudLayout.cs` 的 `DayPanelInsetY`），换那一块（`US-007`）时删；头像框 20 变 32；精力条 13 宽变 16
   - 头顶血条照旧 10 高，填充从 (2,2) 起 6 高变成从 (4,3) 起 4 高，`GaugeFillInset` 拆成两个数
   - 右上角那一块 139×52，四行字的排法（`src/UI/DayPanelHud.cs`、`rules/UI/DayPanelLines.cs`）换掉，钱拆成三个数；背包页与买卖、还债那几页照旧用 `rules/Economy/MoneyText.cs`
   - 气泡尾巴压进框 3 行变 1 行：`rules/UI/WorldUILayout.cs`
