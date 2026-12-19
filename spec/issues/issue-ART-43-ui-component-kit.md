@@ -60,7 +60,7 @@ last_verified: 2026-12-17
 | `icon-button1`–`icon-button3` 与 `button4` | 图标按钮的底，比带字按钮深一档（第一批的 button1–3）：icon-button3 常态，icon-button2 悬停与焦点，icon-button1 按下（图标往下挪一格），不可用跟带字按钮共用 button4；按钮图标放正中 | `kit/iconbutton_*` | 按钮面 20×16 | 不拉 |
 | `tab1`–`tab4` | 顶层页签：tab1 选中，tab2 悬停与焦点，tab3 没选中，tab4 不可用；20×21，四张同一个外形，靠底色分；图标放 (2,2) | `kit/tab_*` | 16×16 | 2/2/2/2 |
 | `grid1`、`grid2` | 背包、仓库、宝物栏的一格；还没开的一格，不拉 | `kit/slot_normal`、`kit/slot_locked` | 16×16，在 (3,3) | 2/3/2/2 |
-| `slots1`–`slots4` | 随身栏、技能栏那一排：slots3 常态，slots2 悬停，slots1 选中（手里拿着的那一格），slots4 不可用（技能栏上这一回合放不了的技能）；被指着的选中格照旧显示选中。里框是紧贴中间的三道线，中间 16×16 透明 | `kit/slot_normal` 加 `kit/slot_select` | 四周各 8 | 8/8/8/8 |
+| `slots1`–`slots4` | 随身栏、技能栏那一排：slots3 常态，slots2 悬停，slots1 选中（手里拿着的那一格），slots4 不可用（技能栏上这一回合放不了的技能）；被指着的选中格照旧显示选中。里框是紧贴中间的三道线，中间 16×16 透明 | `kit/slot_normal` 加 `kit/slot_select` | 四周各 8 | 不拉 |
 | `grid-hover`、`grid-held`、`grid-disabled` | 背包格子的悬停与焦点、拿起来的那一堆、暂时用不了；跟 22×22 的 grid1 同一个外形 | `kit/slot_focus`（原来是叠在格子上的一圈，这里是一整张）、`kit/slot_held`、`kit/slot_disabled` | 16×16，在 (3,3) | 2/3/2/2 |
 | `grid-rarity-ring` | 稀有度那一圈：纯白，代码按那一档的显示色染，叠在格子上 | `kit/rarity_edge` | — | 3/3/3/3 |
 | `checkbox-off`、`checkbox-on` | 勾选框 | `kit/check_off`、`kit/check_on` | — | 不拉 |
