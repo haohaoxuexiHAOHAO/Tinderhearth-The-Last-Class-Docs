@@ -1550,18 +1550,33 @@ SKILL_NUMBER_COLUMNS = (
 
 
 # ── desc 里的英文标识 ─────────────────────────────────────────────────
-# 技能与物品在 desc 里各有一个「标识」，是它们的英文名：代码、数据文件与 Godot 里的资源文件名都用它，起好不改。
-# 作者写完一个技能或物品、标识留空，由写代码的一方起名补上，所以留空只是提示，写了就要写对：小写字母加下划线、不重名。
+# 技能、物品、天赋、状态、建筑与人物在 desc 里各有一个「标识」，是它们的英文名：代码、数据文件与 Godot 里的资源文件名
+# 都用它，起好不改。作者写完一样、标识留空，由写代码的一方起名补上，所以留空只是提示，写了就要写对：小写字母加下划线，
+# 同一份里一个标识只给一个名字。不同的份里可以同名同标识：技能「寒冰盾」施加的状态也叫「寒冰盾」，代码里一个是技能、
+# 一个是状态，各在各的名册里。同一份里同一个名字写两行的（状态里「营养不良」战斗、经营各一行）标识要一样。
 ID_COLUMN = "标识"
 ID_CELL_RE = re.compile(r"^`([a-z][a-z0-9_]*)`$")
-ID_DESC_FILES = ("技能.md", "物品.md")
+# 每一份怎么认：表头里有「标识」这一列的表都算；值为 True 的另认「项 / 内容」表里写「标识」的那一行（物品）。
+ID_DESC_FILES = {
+    "技能.md": False,
+    "物品.md": True,
+    "天赋.md": False,
+    "状态.md": False,
+    "特殊建筑.md": False,
+    "经营规则.md": False,
+    "人物.md": False,
+}
+# 名字在哪一列：表头里第一个不是这几样的那一列（天赋那几张表首列是「#」，人物那几张首列是「编号」）。
+ID_NAME_SKIP = ("#", "编号")
+STATUS_DESC_FILE = "状态.md"
+STATUS_NAME_KEY_RE = re.compile(r"^status\.([a-z0-9_]+)\.name$")
 
 
-def desc_id_cells(text: str) -> list[tuple[str, str, str]]:
+def desc_id_cells(text: str, items: bool = False) -> list[tuple[str, str, str]]:
     """desc 里每个「标识」格：(它属于哪一行的名字，格里写的，所在的小节)。
 
-    两种写法都认：表头里有「标识」这一列（技能那几张表，名字是首列）；两列的「项 / 内容」表里首列写「标识」的那一行
-    （物品，名字是它上面最近的三级标题）。没写标识的物品也要数出来，所以每个三级标题下有「项 / 内容」表的都算一个。
+    表头里有「标识」这一列的表，名字是第一个不是编号的那一列。`items` 为真时另认两列的「项 / 内容」表里首列写「标识」
+    的那一行（物品，名字是它上面最近的三级标题）；没写标识的物品也要数出来，所以每个三级标题下有「项 / 内容」表的都算一个。
     """
     cells: list[tuple[str, str, str]] = []
     header: list[str] | None = None
@@ -1595,37 +1610,41 @@ def desc_id_cells(text: str) -> list[tuple[str, str, str]]:
         row = [c.strip() for c in line.strip("|").split("|")]
         if header is None:
             header = row
-            if header[:2] == ["项", "内容"] and pending_item:
+            if items and header[:2] == ["项", "内容"] and pending_item:
                 item_title, item_has_id = pending_item, False
             continue
         if all(TABLE_RULE_RE.match(c) for c in row):
             continue
         if ID_COLUMN in header and len(row) >= len(header):
-            cells.append((row[0], row[header.index(ID_COLUMN)], section))
-        elif header[:2] == ["项", "内容"] and row[0] == ID_COLUMN and len(row) >= 2:
+            name_at = next((i for i, h in enumerate(header) if h not in ID_NAME_SKIP), 0)
+            cells.append((row[name_at], row[header.index(ID_COLUMN)], section))
+        elif items and header[:2] == ["项", "内容"] and row[0] == ID_COLUMN and len(row) >= 2:
             cells.append((item_title or pending_item, row[1], section))
             item_has_id = True
     close_item()
     return cells
 
 
-def check_desc_ids(rep: Report) -> tuple[int, int]:
-    """desc 技能与物品里写了的标识都合规矩、不重名；返回 (核过的标识数, 留空的格数)。留空的各报一条提示。
+def check_desc_ids(rep: Report) -> tuple[int, int, dict[str, set[str]]]:
+    """desc 里写了的标识都合规矩、同一份里不重名；返回 (核过的标识数, 留空的格数, 每一份写了哪些标识)。留空的各报一条提示。
 
-    读不到 desc、一个标识格都没数到，判失败：这条守卫靠表头与「项 / 内容」表定位，改了表头它会静默空转。
+    读不到 desc、一份里一个标识格都没数到，判失败：这条守卫靠表头与「项 / 内容」表定位，改了表头它会静默空转。
     """
     written = blank = 0
-    seen: dict[str, str] = {}
-    for filename in ID_DESC_FILES:
+    found: dict[str, set[str]] = {}
+    for filename, items in ID_DESC_FILES.items():
         path = DESC_DIR / filename
         where = f"desc/{filename}"
+        found[filename] = set()
         if not path.is_file():
             rep.fail(where, "找不到工作区根这份 desc，标识这一条**没有执行**（不是通过）")
             continue
-        cells = desc_id_cells(path.read_text(encoding="utf-8"))
+        cells = desc_id_cells(path.read_text(encoding="utf-8"), items)
         if not cells:
             rep.fail(where, "一个「标识」格都没数到，标识这一条**没有执行** —— 改了表头或小节写法就要连着改这条守卫")
             continue
+        by_id: dict[str, str] = {}
+        by_name: dict[str, str] = {}
         for name, cell, _section in cells:
             if not cell or cell in ("—", "待定"):
                 blank += 1
@@ -1636,12 +1655,41 @@ def check_desc_ids(rep: Report) -> tuple[int, int]:
                 rep.fail(where, f"「{name}」的标识写「{cell}」：要写成反引号括起来的小写字母加下划线，例如 `fire_ball`")
                 continue
             ident = match.group(1)
-            if ident in seen:
-                rep.fail(where, f"「{name}」的标识 {ident} 与「{seen[ident]}」重了：一个标识只能是一个技能或物品")
+            if by_id.get(ident, name) != name:
+                rep.fail(where, f"「{name}」的标识 {ident} 与「{by_id[ident]}」重了：同一份里一个标识只给一个名字")
                 continue
-            seen[ident] = name
+            if by_name.get(name, ident) != ident:
+                rep.fail(where, f"「{name}」写了两行，标识一行是 {by_name[name]}、一行是 {ident}：同一个名字要用同一个标识")
+                continue
+            by_id[ident], by_name[name] = name, ident
+            found[filename].add(ident)
             written += 1
-    return written, blank
+    return written, blank, found
+
+
+def check_code_status_ids(rep: Report, status_ids: set[str]) -> int:
+    """代码仓文本表里每个状态的名字（`status.<标识>.name`）都要在 desc/状态.md 里有同一个标识；返回核过几个。
+
+    状态的家是 desc，代码里的标识要照它起（技能那一半在 `check_skill_descriptions`）。desc 有、代码还没有的不管：
+    大多数状态还没做。代码仓或文本表读不到时，`check_skill_descriptions` 已经报过，这里不重复报。
+    """
+    text_path = CODE_REPO / SKILL_TEXT_REL
+    if not CODE_REPO.is_dir() or not text_path.is_file() or not status_ids:
+        return 0
+    try:
+        keys = json.loads(text_path.read_text(encoding="utf-8")).keys()
+    except json.JSONDecodeError:
+        return 0
+    checked = 0
+    for key in keys:
+        match = STATUS_NAME_KEY_RE.match(key)
+        if not match:
+            continue
+        checked += 1
+        if match.group(1) not in status_ids:
+            rep.fail(f"代码仓 {SKILL_TEXT_REL}", f"状态 {match.group(1)}（文本键 {key}）在 desc/{STATUS_DESC_FILE} 里没有这个标识："
+                                                 "照 desc 那一列起名，或者先在 desc 里补上这个状态")
+    return checked
 
 
 def skill_table_rows(text: str) -> tuple[dict[str, list[dict[str, str]]], int]:
@@ -2094,8 +2142,10 @@ def main() -> int:
     rep.note(f"结算步名覆盖量：拿 desc 那张表核了代码仓 {SETTLEMENT_CODE_REL} 里 {settlement_steps} 步")
     skill_descriptions = check_skill_descriptions(rep)
     rep.note(f"技能描述覆盖量：拿 desc 技能那几张表核了代码仓 {skill_descriptions} 个技能的描述、消耗、冷却与距离")
-    desc_ids, desc_ids_blank = check_desc_ids(rep)
-    rep.note(f"标识覆盖量：desc 技能与物品里写了 {desc_ids} 个标识、留空 {desc_ids_blank} 个，技能的标识另与代码仓的 id 对过")
+    desc_ids, desc_ids_blank, desc_id_sets = check_desc_ids(rep)
+    code_statuses = check_code_status_ids(rep, desc_id_sets.get(STATUS_DESC_FILE, set()))
+    rep.note(f"标识覆盖量：desc {len(ID_DESC_FILES)} 份里写了 {desc_ids} 个标识、留空 {desc_ids_blank} 个；"
+             f"代码仓的技能与 {code_statuses} 个状态另与 desc 的标识对过")
     note_rows = check_ledger_note_length(all_docs, rep)
     rep.note(f"台账备注覆盖量：量 {note_rows} 行域表备注（上限 {LEDGER_NOTE_LIMIT} 字）")
     check_reachable(all_docs, rep)
