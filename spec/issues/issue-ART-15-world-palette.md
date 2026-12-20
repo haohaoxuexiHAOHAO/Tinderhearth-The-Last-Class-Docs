@@ -26,6 +26,17 @@ last_verified: 2026-12-20
 - [ ] 灰玫红（`greyrose`）挨着旧木（`wood`）、褪紫（`mauve`）与紫灰（`ash`）：读作发红的灰，不读作木头或紫布
 - [ ] 草地（`moss`）与树冠（`forest`）的深影用 `greygreen` 暗的几档：读作背光的草木，不读作一块灰
 - [ ] 红旗、红布（`crimson`）的暗面接 `greyrose` 暗的几档：读作背光的红布，不读作沾了泥
+- [ ] 梅紫（`plum`）挨着褪紫（`mauve`）、灰玫红（`greyrose`）与紫灰（`ash`）：读作四种颜色
+- [ ] 薰衣草紫（`lavender`）挨着褪紫（`mauve`）与夜蓝（`night`）：读作淡紫，不读作蓝布或旧紫布
+- [ ] 灰青（`teal`）挨着兽人（`greenskin`）、亡灵（`undead`）与水（`water`）：四样分得开
+- [ ] 橄榄绿（`olive`）挨着枯草（`hay`）、嫩绿（`sprout`）与沙地（`sand`）：读作一块旧军装，不读作草或沙
+
+**鲜亮的那几条**
+
+- [ ] 绿松石（`turquoise`）、亮青（`cyan`）与灵能光（`spirit`）、绿宝石（`gemgreen`）并排：四样分得开，亮青不读作灵能
+- [ ] 酒红（`wine`）挨着正红（`crimson`）与玫红（`fruitpink`）：读作酒红，不读作血或桃子
+- [ ] 荧光绿（`glowgreen`）挨着作物绿（`cropgreen`）与毒（`poison`）：读作发光，不读作中毒
+- [ ] 一团火画到 `flame` 4 再接 `ember` 5、6：中间不断档；橙子、红果子的亮面用上 `fruitorange` 5 与 `fruitred` 5，不读作发白
 
 **作物与果实**
 
@@ -100,4 +111,5 @@ last_verified: 2026-12-20
 - 色带名说颜色、不用季节名，换季照逐色的换色表（`ART-22`）。
 - 加色带时只调新加的那几条：已有的色带有图在用。
 - 暗处发灰的那一圈里，灰绿是 `greygreen`、灰玫红是 `greyrose`：两条同一档明度相同、都有半档；`greygreen` 以 2 档为准，别的档照它的色相与灰度给。
-- 待加，第一次画到时再定：比 `clothblue` 艳的不透明正蓝；`ash` 暗的那一半画大了够不够；军绿；常绿的树要不要跟草分开（借了草的色，换季时会跟着草变）。
+- 缺哪一片用代码仓 `python tools/palette_probe.py gaps` 查：离色板 0.03 以上的格都补上了。补的是 `plum`（1 档为准）、`lavender`、`teal`、`turquoise`、`cyan`、`wine`、`olive`、`glowgreen`，加上 `flame`、`fruitorange`、`fruitred` 亮端各多一档。比各条最暗那一档还暗的不补。没选：另开一条紫灰，那几格离 `ash` 与 `skynight` 都不到 0.03。
+- 待加，第一次画到时再定：比 `clothblue` 艳、又不是晶体也不发光的正蓝；`ash` 暗的那一半画大了够不够；常绿的树要不要跟草分开（借了草的色，换季时会跟着草变）。
