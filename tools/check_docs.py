@@ -1549,6 +1549,101 @@ SKILL_NUMBER_COLUMNS = (
 )
 
 
+# ── desc 里的英文标识 ─────────────────────────────────────────────────
+# 技能与物品在 desc 里各有一个「标识」，是它们的英文名：代码、数据文件与 Godot 里的资源文件名都用它，起好不改。
+# 作者写完一个技能或物品、标识留空，由写代码的一方起名补上，所以留空只是提示，写了就要写对：小写字母加下划线、不重名。
+ID_COLUMN = "标识"
+ID_CELL_RE = re.compile(r"^`([a-z][a-z0-9_]*)`$")
+ID_DESC_FILES = ("技能.md", "物品.md")
+
+
+def desc_id_cells(text: str) -> list[tuple[str, str, str]]:
+    """desc 里每个「标识」格：(它属于哪一行的名字，格里写的，所在的小节)。
+
+    两种写法都认：表头里有「标识」这一列（技能那几张表，名字是首列）；两列的「项 / 内容」表里首列写「标识」的那一行
+    （物品，名字是它上面最近的三级标题）。没写标识的物品也要数出来，所以每个三级标题下有「项 / 内容」表的都算一个。
+    """
+    cells: list[tuple[str, str, str]] = []
+    header: list[str] | None = None
+    section = ""
+    item_title = ""
+    item_has_id = False
+
+    def close_item() -> None:
+        nonlocal item_title, item_has_id
+        if item_title and not item_has_id:
+            cells.append((item_title, "", section))
+        item_title, item_has_id = "", False
+
+    pending_item = ""
+    for raw in strip_fenced(text).splitlines():
+        line = raw.strip()
+        if line.startswith("#"):
+            close_item()
+            header = None
+            title = line.lstrip("#").strip()
+            if line.startswith("### "):
+                pending_item = title
+                section = title
+            elif line.startswith("## "):
+                section = title
+                pending_item = ""
+            continue
+        if not line.startswith("|"):
+            header = None
+            continue
+        row = [c.strip() for c in line.strip("|").split("|")]
+        if header is None:
+            header = row
+            if header[:2] == ["项", "内容"] and pending_item:
+                item_title, item_has_id = pending_item, False
+            continue
+        if all(TABLE_RULE_RE.match(c) for c in row):
+            continue
+        if ID_COLUMN in header and len(row) >= len(header):
+            cells.append((row[0], row[header.index(ID_COLUMN)], section))
+        elif header[:2] == ["项", "内容"] and row[0] == ID_COLUMN and len(row) >= 2:
+            cells.append((item_title or pending_item, row[1], section))
+            item_has_id = True
+    close_item()
+    return cells
+
+
+def check_desc_ids(rep: Report) -> tuple[int, int]:
+    """desc 技能与物品里写了的标识都合规矩、不重名；返回 (核过的标识数, 留空的格数)。留空的各报一条提示。
+
+    读不到 desc、一个标识格都没数到，判失败：这条守卫靠表头与「项 / 内容」表定位，改了表头它会静默空转。
+    """
+    written = blank = 0
+    seen: dict[str, str] = {}
+    for filename in ID_DESC_FILES:
+        path = DESC_DIR / filename
+        where = f"desc/{filename}"
+        if not path.is_file():
+            rep.fail(where, "找不到工作区根这份 desc，标识这一条**没有执行**（不是通过）")
+            continue
+        cells = desc_id_cells(path.read_text(encoding="utf-8"))
+        if not cells:
+            rep.fail(where, "一个「标识」格都没数到，标识这一条**没有执行** —— 改了表头或小节写法就要连着改这条守卫")
+            continue
+        for name, cell, _section in cells:
+            if not cell or cell in ("—", "待定"):
+                blank += 1
+                rep.warn(where, f"「{name}」还没有标识（英文名）：留给写代码的一方起名补上")
+                continue
+            match = ID_CELL_RE.match(cell)
+            if not match:
+                rep.fail(where, f"「{name}」的标识写「{cell}」：要写成反引号括起来的小写字母加下划线，例如 `fire_ball`")
+                continue
+            ident = match.group(1)
+            if ident in seen:
+                rep.fail(where, f"「{name}」的标识 {ident} 与「{seen[ident]}」重了：一个标识只能是一个技能或物品")
+                continue
+            seen[ident] = name
+            written += 1
+    return written, blank
+
+
 def skill_table_rows(text: str) -> tuple[dict[str, list[dict[str, str]]], int]:
     """desc 里首列是「技能」、带「描述」一列的那几张表：每个名字对着它那几行（表头 → 那一格），外加这样的表有几张。"""
     rows: dict[str, list[dict[str, str]]] = {}
@@ -1654,6 +1749,10 @@ def check_skill_descriptions(rep: Report) -> int:
             continue
         checked += 1
         row = found[0]
+        wanted_id = ID_CELL_RE.match(row.get(ID_COLUMN, ""))
+        if wanted_id and wanted_id.group(1) != skill.get("id"):
+            rep.fail(where, f"「{name}」的标识：desc 写「{wanted_id.group(1)}」，数据里 id 是「{skill.get('id')}」；"
+                            "标识起好就不改，两边对不上时改数据文件、文本键与 Godot 里的图标资源名")
         want = row[SKILL_TABLE_DESC]
         if said != want:
             at = next((i for i, (a, b) in enumerate(zip(said, want)) if a != b), min(len(said), len(want)))
@@ -1995,6 +2094,8 @@ def main() -> int:
     rep.note(f"结算步名覆盖量：拿 desc 那张表核了代码仓 {SETTLEMENT_CODE_REL} 里 {settlement_steps} 步")
     skill_descriptions = check_skill_descriptions(rep)
     rep.note(f"技能描述覆盖量：拿 desc 技能那几张表核了代码仓 {skill_descriptions} 个技能的描述、消耗、冷却与距离")
+    desc_ids, desc_ids_blank = check_desc_ids(rep)
+    rep.note(f"标识覆盖量：desc 技能与物品里写了 {desc_ids} 个标识、留空 {desc_ids_blank} 个，技能的标识另与代码仓的 id 对过")
     note_rows = check_ledger_note_length(all_docs, rep)
     rep.note(f"台账备注覆盖量：量 {note_rows} 行域表备注（上限 {LEDGER_NOTE_LIMIT} 字）")
     check_reachable(all_docs, rep)
