@@ -76,7 +76,7 @@ last_verified: 2026-12-17
 | `ui-high-component/small-resource-bar1`–`small-resource-bar3` | 小号的生命、法力、经验三条，10 高；头顶的血条用 small-resource-bar1；每张上中下是满、一半、空 | `hud/bar_track`、`hud/bar_fill_hp`、`bar_fill_mp`、`bar_fill_xp` | 槽里，条 64×10 时 56×4 | 左右各 4，只横着拉，条高定在 10；填充从满的那条里切出，每一列一样 |
 | `ui-high-component/small-resource-bar4` | 小号的竖条，12 宽；左中右是满、一半、空 | 新加 | 槽里，条 12×64 时 4×58 | 上下各 3，只竖着拉，条宽定在 12；填充从满的那条里切出，每一行一样 |
 | `ui-high-component/inventory-slot` | 随身栏：八格 slots 挨着排成一条，不垫底，256×32；技能栏照同样排 | `hud/actionbar_frame`（不再要） | 每格往右 32 | 不拉，照格数拼 |
-| `ui-high-component/interface-basic-info-panel` | 右上角那一块：季节、天气、第几天与时刻、钱 | 代码临时摆的四行字坐的 `kit/frame_thin_dark` | 见下面「右上角那一块」 | 不拉，144×52 原样用 |
+| `ui-high-component/interface-basic-info-panel` | 右上角那一块：季节、天气、第几天与时刻、钱 | 代码临时摆的四行字坐的 `kit/frame_thin_dark` | 见下面「右上角那一块」 | 不拉，151×52 原样用 |
 | `ui-high-component/resource-bar4` | 经营侧竖着的精力条，从下往上涨；左中右是满、一半、空 | `hud/vigor_tube_track`、`hud/vigor_tube_fill` | 槽里，条 16×64 时 8×58 | 槽是 progress-bar 拉高；液面从满的那条槽里切出，每一行一样，只竖着拉，条宽定在 16 |
 | `divider-line-left`、`-center`、`-right` | 标题下面、两组之间的装饰线：左右两段各拉自己那截杆子，中间那块原样放正中；两段紧挨菱形的那一列跟中间那块头尾一列是同一列，拼的时候中间那块左右各压住一列 | 新加 | — | 左段 6/0/12/0，右段 12/0/6/0 |
 | 横滑条三张 | 空槽、钮左边的金色段、钮，对应 Godot 的 `slider`、`grabber_area`、`grabber`；空槽中间透明 | `kit/slider_track`、`kit/slider_knob` | — | 空槽 3/0/3/0，金色段 3/0/0/0 |
@@ -89,16 +89,16 @@ last_verified: 2026-12-17
 
 ### 右上角那一块
 
-整张原样用，不拉：外框是 `inner-panel` 照 8/8/8/8 拉到 144×52。字用 12 号像素字，色取浅底那一档 `rust 1`（代码仓 `rules/UI/HudPalette.cs` 的 `PaperInk`），在 `soil 8` 上 9.4:1。
+整张原样用，不拉：外框是 `inner-panel` 照 8/8/8/8 拉到 151×52。字用 12 号像素字，色取浅底那一档 `rust 1`（代码仓 `rules/UI/HudPalette.cs` 的 `PaperInk`），在 `soil 8` 上 9.4:1。
 
 | 那一格 | 在哪、多大 | 放什么 |
 | --- | --- | --- |
 | 季节 | (7,9)，16×16 | 这一季的季节图标，每季自己的底色画在图标里 |
 | 天气 | (26,9)，16×16 | 今天的天气图标；天气还没有时画晴（代码仓 `assets/self-drawn/icons/weather/weather.png` 第 (1,0) 格） |
-| 上面那条字 | (46,9) 起，90×16 | 第几天与时刻，例如「第 30 天 23:50」，墨宽 81；季节只看图标，带上季名要 111 宽，放不下 |
+| 上面那条字 | (46,9) 起，97×16 | 第几天与时刻，例如「第 30 天 23:50」，墨宽 81；季节只看图标，带上季名要 111 宽，放不下 |
 | 下面那条 | (24,29) 起，107×16 | 钱袋与金、银、铜三枚币画在图上；三种都写数，是 0 写 0，数右对齐、贴在那枚币左边 |
 
-数与币之间空 2 列。金币前面空 24 宽，四位数的墨宽 23 放不下，写到三位，墨宽 17；银币、铜币前面 22、23 宽，最多两位，墨宽 11。
+数与币之间空 2 列。金币前面空 26 宽，四位数墨宽 23，放得下；银币、铜币前面各 25 宽，最多两位，墨宽 11。
 
 ### 羊皮纸边上的装饰：随机撒
 

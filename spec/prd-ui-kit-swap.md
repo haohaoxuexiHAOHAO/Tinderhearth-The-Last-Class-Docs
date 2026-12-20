@@ -64,7 +64,7 @@ last_verified: 2026-12-19
 ### US-007：右上角那一块换成作者画的那一张
 
 - [x] 每一格照 [ART-43 · 右上角那一块](./issues/issue-ART-43-ui-component-kit.md)：季节格画这一季的图标；天气格画今天的天气，还没有天气时画晴；上面那条写「第 N 天 HH:MM」；金、银、铜三个数各贴在那枚币左边，是 0 写 0
-- [x] 金币超过三位写 999（假设：数与币之间要空 2 列，只放得下三位，准数看背包页）
+- [x] 金币超过四位写 9999，准数看背包页；数与币之间空 2 列
 - [x] 字取 `rust 1`，在那两条浅色底上 9.4:1
 - [ ] 作者实机：在基地里看那一块，按 `N` 推一天看第几天与季节；钱变了三个数跟着变
 
@@ -140,7 +140,7 @@ last_verified: 2026-12-19
   - 随身栏与技能栏的格子 32、背包网格照旧 22：`rules/UI/UIMetrics.cs` 的 `Cell` 分成两个数；随身栏那条不垫底、格子挨着，`rules/UI/HudLayout.cs` 里两头、上下边距与格距跟着改
   - HUD 各块内边距 4 变 8，右上角那一块是一整张自己带框的图、不留边（`rules/UI/HudLayout.cs` 的 `InsetOf`）；头像框 20 变 32；精力条 13 宽变 16
   - 头顶血条照旧 10 高，填充从 (2,2) 起 6 高变成从 (4,3) 起 4 高，`GaugeFillInset` 拆成两个数
-  - 右上角那一块 144×52：`src/UI/DayPanelHud.cs` 照 `rules/UI/DayPanelLayout.cs` 的几格摆，写什么在 `rules/UI/DayPanelView.cs`，钱拆成三个数；背包页与买卖、还债那几页照旧用 `rules/Economy/MoneyText.cs`
+  - 右上角那一块 151×52：`src/UI/DayPanelHud.cs` 照 `rules/UI/DayPanelLayout.cs` 的几格摆，写什么在 `rules/UI/DayPanelView.cs`，钱拆成三个数；背包页与买卖、还债那几页照旧用 `rules/Economy/MoneyText.cs`
   - 气泡尾巴压进框 3 行变 1 行，字离描边各 4，尖照尾巴最下面一行量：`rules/UI/WorldUILayout.cs`
   - 背包页右边那一列头上那一格的几个量删掉：`rules/UI/BagPageLayout.cs` 的 `DetailIconInset` 一类，订货页与收购页也用着
 - **资源条**：`src/UI/GaugeBar.cs` 现在按 `ember 3` 认放填充的那一片（`rules/UI/HudPalette.cs` 的 `GaugeChannel`），新槽里是 `rust 2`。扣减那一截浅色连同它的件删掉；填充每一列一样，中段往前流看不出，也删；精力条液面同理。
