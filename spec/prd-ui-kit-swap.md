@@ -140,7 +140,7 @@ last_verified: 2026-12-21
 - **尺寸变了要连着改的排版常量**，`tests/UI/` 有用例按尺寸把件与常量绑在一起，会先红在那里：
   - 页签 20×20 变 20×21：`rules/UI/GameMenuLayout.cs` 的页签尺寸拆成宽与高，子页签那一行跟着 21 高；内容区因此矮 6，背包那几页底板到格子改成 8，最高一级的背包才放得下（`rules/UI/BagPageLayout.cs` 的 `FramePadding`）
   - 随身栏与技能栏的格子 32、背包网格照旧 22：`rules/UI/UIMetrics.cs` 的 `Cell` 分成两个数；随身栏那条不垫底、格子挨着，`rules/UI/HudLayout.cs` 里两头、上下边距与格距跟着改
-  - HUD 各块内边距 4 变 8，右上角那一块是一整张自己带框的图、不留边（`rules/UI/HudLayout.cs` 的 `InsetOf`）；头像框 20 变 32；精力条 13 宽变 16
+  - HUD 深色底的内边距 4 变 8（`rules/UI/HudLayout.cs` 的 `FrameInset`），右上角那一块是一整张自己带框的图、不留边；头像框 20 变 32；精力条 13 宽变 16、照画的 64 高，不垫底
   - 头顶血条照旧 10 高，填充从 (2,2) 起 6 高变成从 (4,3) 起 4 高，`GaugeFillInset` 拆成两个数
   - 右上角那一块 151×52：`src/UI/DayPanelHud.cs` 照 `rules/UI/DayPanelLayout.cs` 的几格摆，写什么在 `rules/UI/DayPanelView.cs`，钱拆成三个数；背包页与买卖、还债那几页照旧用 `rules/Economy/MoneyText.cs`
   - 气泡尾巴压进框 3 行变 1 行，字离描边各 4，尖照尾巴最下面一行量：`rules/UI/WorldUILayout.cs`
