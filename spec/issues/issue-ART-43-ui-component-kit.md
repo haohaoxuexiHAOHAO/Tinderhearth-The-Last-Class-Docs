@@ -78,6 +78,7 @@ last_verified: 2026-12-17
 | `ui-high-component/inventory-slot` | 随身栏：八格 slots 挨着排成一条，不垫底，256×32；技能栏照同样排 | `hud/actionbar_frame`（不再要） | 每格往右 32 | 不拉，照格数拼 |
 | `ui-high-component/interface-basic-info-panel` | 右上角那一块：季节、天气、第几天与时刻、钱 | 代码临时摆的四行字坐的 `kit/frame_thin_dark` | 见下面「右上角那一块」 | 不拉，151×52 原样用 |
 | `ui-high-component/bar-resource-show1`–`bar-resource-show3` | 讨伐那一屏左下角藏起头顶的条那个开关：3 常态，2 悬停与焦点，1 按下（条藏着时一直是这一张）；不会点不了，没有不可用那一态 | 新加 | — | 不拉，24×24 |
+| `ui-high-component/one-speed1`–`3`、`double-speed1`–`3`、`triple-speed1`–`3` | 那个开关右边的倍速按钮：一倍、二倍、三倍三档，三角越多越快，画着现在那一档；每档 3 常态，2 悬停与焦点，1 按下；没有不可用那一态 | 新加 | — | 不拉，24×24 |
 | `ui-high-component/resource-bar4` | 经营侧竖着的精力条，从下往上涨；左中右是满、一半、空 | `hud/vigor_tube_track`、`hud/vigor_tube_fill` | 槽里，条 16×64 时 8×58 | 槽是 progress-bar 拉高；液面从满的那条槽里切出，每一行一样，只竖着拉，条宽定在 16 |
 | `divider-line-left`、`-center`、`-right` | 标题下面、两组之间的装饰线：左右两段各拉自己那截杆子，中间那块原样放正中；两段紧挨菱形的那一列跟中间那块头尾一列是同一列，拼的时候中间那块左右各压住一列 | 新加 | — | 左段 6/0/12/0，右段 12/0/6/0 |
 | 横滑条三张 | 空槽、钮左边的金色段、钮，对应 Godot 的 `slider`、`grabber_area`、`grabber`；空槽中间透明 | `kit/slider_track`、`kit/slider_knob` | — | 空槽 3/0/3/0，金色段 3/0/0/0 |
