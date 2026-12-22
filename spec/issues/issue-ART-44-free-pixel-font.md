@@ -13,7 +13,7 @@ last_verified: 2026-12-12
 
 ## 来源
 
-审作者重画的界面件（[`ART-43`](./issue-ART-43-ui-component-kit.md)）时提出：现在的字跟新界面件放在一起不好看。
+审作者重画的那一套界面件（[界面绘制约定 · 界面件从哪来](../../production/界面绘制约定.md)）时提出：现在的字跟新界面件放在一起不好看。
 
 ## 依赖
 
@@ -55,4 +55,4 @@ last_verified: 2026-12-12
 
 - [寒蝉点阵体](https://github.com/Warren2060/ChillBitmap) 16px 的汉字来自 GNU Unifont，西文与标点是寒蝉重画的。发布包 v2.502 里另有 7px 那款，实际 8 像素一格、字 7×7，太小；放大两倍到 16 号，笔画多的字（御、躲）挤成一团。SE 那两款只有西文。
 - [精简像素体 10](https://github.com/yzdnn/ConcisePixel-10) 改自 PixelMplus10 与精品點陣體 9×9，上游几款都许商用；它的 README 写着还没完工、仍在更新。放大两倍到 20 号，字的一个像素是 2×2，比一像素描边的界面粗，说明那一列一行只放 13 个字。
-- 换成 16 号，界面件不用重画（[ART-43 · 每一件](./issue-ART-43-ui-component-kit.md)的切线）；要改的是代码里的排版数：`UIMetrics` 的字号与行高、`LineScroll` 的行距、按钮高、一页放几行。
+- 换成 16 号，界面件不用重画（切线照[界面绘制约定 · 九宫格怎么画](../../production/界面绘制约定.md)，每一件的切线由代码仓 `python tools/ui_art.py --list` 打出来）；要改的是代码里的排版数：`UIMetrics` 的字号与行高、`LineScroll` 的行距、按钮高、一页放几行。
