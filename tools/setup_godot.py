@@ -2,27 +2,30 @@
 # -*- coding: utf-8 -*-
 """本机 Godot 工具链安装器：下载 → 校验 SHA512 → 解压 → 装导出模板 → 体检。
 
-为什么存在：升引擎是会重复做的多步操作（取四个包、核官方校验和、解压两个编辑器、
+为什么存在：升引擎是会重复做的多步操作（取官方包、核官方校验和、解压两个编辑器、
 把导出模板放进 Godot 用户目录、再确认真能启动报出版本号）。手敲命令每次都可能漏掉
 校验或把模板放错目录，所以按 WORKFLOW §5「命令与提交纪律」做成 Python
 入口，多步逻辑在 Python 里直接干活，不回头调 PowerShell。
 
 版本基线见 decisions/ADR-0005-技术基线.md。本机安装位置不进版本库；日志由本脚本
 自己写 UTF-8 到 <install-root>/setup_godot.log，不依赖 shell 重定向。
+每个小版本一个安装根（D:\\godot\\4-7、D:\\godot\\4-8），照要装的版本号拼出来；代码仓 tools/verify.py
+照 project.godot 里的小版本去同一个位置找编辑器。
 
 用法（从设计仓根目录运行）：
     python tools/setup_godot.py --check
         只体检：列已解压的编辑器版本、已安装的导出模板与已缓存的包，不下载。
-    python tools/setup_godot.py --version 4.7.2
-        装指定版本；已在本地且 SHA512 对得上的包不重下，模板齐全就不重装。
-    python tools/setup_godot.py --version 4.7.2 --std-templates
-        额外安装标准版（非 .NET）导出模板；默认只装 .NET 版，与技术基线一致。
-    python tools/setup_godot.py --version 4.7.2 --force
+    python tools/setup_godot.py --version 4.8
+        装指定版本：两个编辑器与 .NET 版导出模板。已在本地且 SHA512 对得上的包不重下，
+        模板齐全就不重装。
+    python tools/setup_godot.py --version 4.8 --std-templates
+        另下载并安装标准版（非 .NET）导出模板（一千多 MiB）；默认不下不装，与技术基线一致。
+    python tools/setup_godot.py --version 4.8 --force
         无视本地缓存与已装内容，重下重装。
     python tools/setup_godot.py --prune 4.7
-        列出属于旧版本的编辑器、模板包与已装导出模板（预演，不删）。
+        列出 D:\\godot\\4-7 里属于 4.7-stable 的编辑器、模板包与已装导出模板（预演，不删）。
     python tools/setup_godot.py --prune 4.7 --yes
-        真删。守卫：删完必须还剩至少一个编辑器和一套导出模板，否则拒绝执行。
+        真删。守卫：删完那个安装根里必须还剩至少一个编辑器和一套导出模板，否则拒绝执行。
 
 输出约定（与 check_docs.py 一致）：固定 UTF-8；每步打 [OK]/[SKIP]/[..]/[FAIL]；
 末尾打显式摘要与一行 EXIT=。有任何 FAIL 时退出码为 1。
@@ -38,6 +41,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -46,8 +50,23 @@ if hasattr(sys.stdout, "reconfigure"):
     # 被 hook 或重定向调用时默认编码可能不是 UTF-8，打第一个中文就崩。
     sys.stdout.reconfigure(encoding="utf-8")
 
-DEFAULT_INSTALL_ROOT = Path(r"D:\godot\4-7")
+INSTALL_BASE = Path(r"D:\godot")
+
+
+def install_root_for(version: str) -> Path:
+    """每个小版本一个安装根：4.8 与 4.8.1 都装进 D:\\godot\\4-8。"""
+    major, minor = version.split(".")[:2]
+    return INSTALL_BASE / f"{major}-{minor}"
+
+
+# 技术基线那个版本（ADR-0005），升引擎时跟着改。不给版本号时体检它的安装根；font_preview.py 也从那里找标准版编辑器。
+BASELINE = "4.7.2"
+DEFAULT_INSTALL_ROOT = install_root_for(BASELINE)
 RELEASE_BASE = "https://github.com/godotengine/godot/releases/download"
+# Godot 官方的发布镜像：编辑器里下导出模板也走它（godotengine.org/mirrorlist/<版本>.json 列的就是它）。
+# 本机实测 GitHub 发布页的附件十几 KB/s，这里两 MB/s 上下，所以包先从这里取。校验和照旧只从 GitHub 取，
+# 镜像下来的包照它核，镜像本身不必可信。
+MIRROR_BASE = "https://downloads.godotengine.org/"
 SUMS_NAME = "SHA512-SUMS.txt"
 CHUNK = 1 << 20  # 1 MiB
 HEADERS = {"User-Agent": "tinderhearth-setup-godot/1"}
@@ -124,8 +143,41 @@ def sha512_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def download(url: str, dest: Path, expect: str, rep: Report, force: bool) -> bool:
-    """下到 .part、边下边算 SHA512、只有校验通过才改名落位。"""
+def asset_urls(version: str, name: str) -> list[str]:
+    """一个包从哪几处取，按先后试：官方发布镜像，再 GitHub 发布页。"""
+    slug = name.removeprefix(f"Godot_v{version}-stable_")
+    query = urllib.parse.urlencode({"version": version, "flavor": "stable", "slug": slug})
+    return [f"{MIRROR_BASE}?{query}", f"{RELEASE_BASE}/{version}-stable/{name}"]
+
+
+def fetch_once(url: str, dest: Path, tmp: Path, rep: Report) -> tuple[str, int]:
+    """下一遍到 .part，边下边算 SHA512；交回摘要与字节数。网络出错照原样往外抛。"""
+    h = hashlib.sha512()
+    got = 0
+    next_mark = 10.0
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        total = int(resp.headers.get("Content-Length") or 0)
+        rep.step(f"下载 {dest.name}（{total / MIB:.0f} MiB，{urllib.parse.urlsplit(resp.url).netloc}）")
+        with tmp.open("wb") as out:
+            while True:
+                block = resp.read(CHUNK)
+                if not block:
+                    break
+                out.write(block)
+                h.update(block)
+                got += len(block)
+                if total and got / total * 100 >= next_mark:
+                    rep.step(
+                        f"  {dest.name} {got / total * 100:5.1f}% "
+                        f"({got / MIB:.0f}/{total / MIB:.0f} MiB)"
+                    )
+                    next_mark += 10
+    return h.hexdigest(), got
+
+
+def download(urls: list[str], dest: Path, expect: str, rep: Report, force: bool) -> bool:
+    """下到 .part、边下边算 SHA512、只有校验通过才改名落位。一处取不到或对不上，换下一处。"""
     if dest.exists() and not force:
         if sha512_of(dest) == expect:
             rep.skip(f"本地已有且校验通过：{dest.name}")
@@ -133,46 +185,29 @@ def download(url: str, dest: Path, expect: str, rep: Report, force: bool) -> boo
         rep.step(f"本地文件校验不符，重新下载：{dest.name}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.parent / (dest.name + ".part")
-    h = hashlib.sha512()
-    got = 0
-    started = time.time()
-    next_mark = 10.0
-    req = urllib.request.Request(url, headers=HEADERS)
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            total = int(resp.headers.get("Content-Length") or 0)
-            rep.step(f"下载 {dest.name}（{total / MIB:.0f} MiB）")
-            with tmp.open("wb") as out:
-                while True:
-                    block = resp.read(CHUNK)
-                    if not block:
-                        break
-                    out.write(block)
-                    h.update(block)
-                    got += len(block)
-                    if total and got / total * 100 >= next_mark:
-                        rep.step(
-                            f"  {dest.name} {got / total * 100:5.1f}% "
-                            f"({got / MIB:.0f}/{total / MIB:.0f} MiB)"
-                        )
-                        next_mark += 10
-    except (urllib.error.URLError, OSError, TimeoutError) as exc:
-        rep.fail(f"下载失败 {dest.name}：{exc}")
-        tmp.unlink(missing_ok=True)
-        return False
-    digest = h.hexdigest()
-    if digest != expect:
-        rep.fail(
-            f"SHA512 不符 {dest.name}：官方 {expect[:16]}…，实得 {digest[:16]}…"
+    problems: list[str] = []
+    for url in urls:
+        started = time.time()
+        try:
+            digest, got = fetch_once(url, dest, tmp, rep)
+        except (urllib.error.URLError, OSError, TimeoutError) as exc:
+            problems.append(f"{urllib.parse.urlsplit(url).netloc}：{exc}")
+            rep.step(f"这一处没下成，换下一处：{problems[-1]}")
+            tmp.unlink(missing_ok=True)
+            continue
+        if digest != expect:
+            problems.append(f"{urllib.parse.urlsplit(url).netloc}：SHA512 官方 {expect[:16]}…，实得 {digest[:16]}…")
+            rep.step(f"这一处下来的对不上校验和，换下一处：{problems[-1]}")
+            tmp.unlink(missing_ok=True)
+            continue
+        tmp.replace(dest)
+        rep.ok(
+            f"下载并校验通过：{dest.name}"
+            f"（{got / MIB:.0f} MiB，{time.time() - started:.0f}s）"
         )
-        tmp.unlink(missing_ok=True)
-        return False
-    tmp.replace(dest)
-    rep.ok(
-        f"下载并校验通过：{dest.name}"
-        f"（{got / MIB:.0f} MiB，{time.time() - started:.0f}s）"
-    )
-    return True
+        return True
+    rep.fail(f"下载失败 {dest.name}：" + "；".join(problems))
+    return False
 
 
 # ── 解压编辑器 ────────────────────────────────────────────────────────
@@ -431,7 +466,9 @@ def do_install(args: argparse.Namespace, templates_root: Path, rep: Report) -> N
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         rep.fail(f"取不到官方校验和 {sums_url}：{exc}")
         return
-    absent = [n for n in names.values() if n not in sums]
+    # 标准版导出模板一千多 MiB，不装就不下：基线只用 .NET 版。
+    wanted = [k for k in names if k != "tpl_std" or args.std_templates]
+    absent = [names[k] for k in wanted if names[k] not in sums]
     if absent:
         rep.fail(
             f"官方 {SUMS_NAME} 里没有这些包名，版本号可能写错：{absent}"
@@ -439,18 +476,13 @@ def do_install(args: argparse.Namespace, templates_root: Path, rep: Report) -> N
         return
     rep.ok(
         f"取到官方 {SUMS_NAME}（覆盖 {len(sums)} 个包），"
-        f"本次需要的 4 个包名全部在表内"
+        f"本次需要的 {len(wanted)} 个包名全部在表内"
     )
 
-    targets = {
-        "editor_std": zip_dir / names["editor_std"],
-        "editor_mono": zip_dir / names["editor_mono"],
-        "tpl_std": tpz_dir / names["tpl_std"],
-        "tpl_mono": tpz_dir / names["tpl_mono"],
-    }
+    folder = {"editor_std": zip_dir, "editor_mono": zip_dir, "tpl_std": tpz_dir, "tpl_mono": tpz_dir}
+    targets = {key: folder[key] / names[key] for key in wanted}
     for key, dest in targets.items():
-        url = f"{RELEASE_BASE}/{tag}/{dest.name}"
-        if not download(url, dest, sums[names[key]], rep, args.force):
+        if not download(asset_urls(version, dest.name), dest, sums[names[key]], rep, args.force):
             rep.fail("下载或校验未通过，后续步骤跳过")
             return
 
@@ -469,8 +501,7 @@ def do_install(args: argparse.Namespace, templates_root: Path, rep: Report) -> N
             installed.append(tpl)
     else:
         rep.skip(
-            f"未安装标准版导出模板（基线是 .NET 版；要装加 --std-templates）："
-            f"{targets['tpl_std'].name} 已缓存在 {tpz_dir}"
+            f"没下也没装标准版导出模板（基线是 .NET 版；要装加 --std-templates）：{names['tpl_std']}"
         )
 
     rep.say("")
@@ -500,8 +531,9 @@ def main() -> int:
     ap.add_argument(
         "--install-root",
         type=Path,
-        default=DEFAULT_INSTALL_ROOT,
-        help=f"编辑器与模板包所在目录，默认 {DEFAULT_INSTALL_ROOT}",
+        default=None,
+        help=f"编辑器与模板包所在目录，默认照 --version（或 --prune）的小版本拼在 {INSTALL_BASE} 下，"
+             f"都不给时是基线那一个 {DEFAULT_INSTALL_ROOT}",
     )
     ap.add_argument("--check", action="store_true", help="只体检本机现状，不下载")
     ap.add_argument(
@@ -519,6 +551,8 @@ def main() -> int:
         print("[FAIL] 环境里没有 APPDATA，定位不到 Godot 用户目录")
         return 1
     templates_root = Path(appdata) / "Godot" / "export_templates"
+    if args.install_root is None:
+        args.install_root = install_root_for(args.version or args.prune or BASELINE)
 
     rep = Report(args.install_root / "setup_godot.log")
     if args.prune:

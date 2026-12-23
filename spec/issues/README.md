@@ -213,6 +213,7 @@ last_verified: 2026-12-16
 
 | id | 优先级 | 待办 | 备注 |
 | --- | --- | --- | --- |
+| `ENG-70` | 中 | 升到 Godot 4.8 | **进行中 —— 4.8 装好了，卡在不开窗口的编辑器一启动就崩**：本机装在 `D:\godot\4-8`。试切时照 4.8 编得过、测试全过，基地场景与导出的游戏都跑得起来，开窗口的编辑器导入、导出也正常；不开窗口的编辑器崩是官方记着的回归（[godot#126525](https://github.com/godotengine/godot/issues/126525)，还没修），代码仓 `tools/verify.py` 导出那一步就是这样跑的，所以工程先退回 4.7.2。切的时候改代码仓 `Tinderhearth-The-Last-Class.csproj` 的 SDK 版本、`project.godot` 的 `config/features` 与设计仓 `tools/setup_godot.py` 的 `BASELINE`，ADR-0005 加一段后续。**要答的**：现在切、导出那一步先开窗口跑，还是等 4.8.1。**卡在**：只卡作者 |
 | `ENG-60` | 低 | 关卡 HUD 删了之后没人读的几件界面素材：接上讨伐那一屏，还是删 | **未开始 —— 超边界记账**，做 `ENG-58` 时查到。`hud/gauge_icon_hp`、`hud/gauge_icon_mp`、`hud/gauge_icon_vigor` 与 `hud/down_mark` 没人读，启动时照旧核它们在不在；精力条上面不再放那个叶子。讨伐那一屏要不要显示倒下的记号，看[战斗规则 · 画面上一直显示的](../../../desc/战斗规则.md)：用得上就接上，用不上就照生成器删件的做法删。**卡在**：不卡任何人 |
 | `ENG-67` | 低 | 出征出发前那一核漏了状态小图标与技能图标 | **未开始 —— 超边界记账**，换上新界面件讨伐那一段发现：出发前那一核（代码仓 `src/World/Combat/BattleStage.cs` 的 `AreaProblems`）只核带去的人有没有小头像，状态小图标与技能图标到战斗区域里开打那一下才核（同一份的 `IndexPictures`），配错了的话那一条已经离开委托板（读代码，未实测）。**卡在**：不卡任何人 |
 | `ENG-69` | 低 | 从贴图读出来的像素没放掉的几处：退出游戏时可能崩 | **未开始 —— 超边界记账**，做特效叠上变淡时发现：从贴图读出来的像素留给垃圾回收去放，退出游戏时报「Leaked unsafe reference」后崩掉；讨伐那一处（代码仓 `src/World/Combat/PictureMasks.cs`）改成读完当场放掉，实测四次崩两次变成五次都不崩。`src/UI/HudPlace.cs`、`ParchmentBox.cs`、`CursorSkin.cs`、`SpeechBubble.cs` 与 `src/World/Terrain/OutdoorTerrainPainter.cs` 也没放掉，会不会崩是推断，未验证。**卡在**：不卡任何人 |
