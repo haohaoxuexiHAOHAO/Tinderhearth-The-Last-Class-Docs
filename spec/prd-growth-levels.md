@@ -40,7 +40,7 @@ last_verified: 2026-12-22
 
 ### US-005：结算页写经验
 
-- [x] 一趟出征的结算页「经验」那一行写去了的每个人拿了多少，升了级的写升到几级；没出战的学生补的那一份不上这一屏
+- [x] 一趟出征的结算页「经验」那一行写去了的每个人拿了多少，升了级的写升到几级；没出战的学生补了多少另起一行；行多了按整行滚
 - [x] 讨伐里右键看的角色信息面板写等级
 - [ ] 作者实机：打完一趟看结算页那一行；失败的那一趟只有击杀经验
 
@@ -84,7 +84,7 @@ last_verified: 2026-12-22
 - 每个人练到了哪记在世界状态的 `Growth` 上（代码仓 `rules/Progression/PartyGrowth.cs`），只记练过的人，没记的照角色定义上的 `level`；存档多一片 `growth`（`rules/Combat/GrowthShard.cs`），升一版
 - 经验表、每级几点与每项上限在 `data/config/combat.json` 的 `growth`（`rules/Progression/GrowthConfig.cs`），等级差修正与补偿比例也放那里，缺键载入报错；委托经验按难度、委托板跟着等级的那张表放进 `data/config/commissions.json`；敌人的基础经验写在角色定义里
 - 一趟出征的经验在 `rules/Combat/ExpeditionSettlement.cs` 结算，怎么分在 `rules/Combat/ExpeditionExperience.cs`；击杀在战斗里当场记下、照两边此刻的等级算好（`Battle.Kills`），打死算谁的照「东西归谁」
-- 结算那一屏经验一人一块、升了级多一行，都升了级又没成的那一趟放得下的人数有上限（`rules/UI/ExpeditionResultLayout.cs` 的 `MostMembers`）：工程里的委托最多带几人由测试核，要带更多人的委托之前先改排法
+- 结算那一屏中间那一块按整行滚（代码仓 `src/UI/LineScrollRows.cs`），一共几行照这一趟的账算（`rules/UI/ExpeditionResultLayout.cs` 的 `LinesOf`）
 - 面板换算已有 `rules/Combat/CombatPanel.cs` 的 `From`：分的点加在角色定义的属性上再算（`CharacterGrowth.AttributesOn`）
 - 分了点之后讨伐、精力上限与干活耗的精力都照分过的属性算：现在直接读角色定义属性的几处（`rules/Combat/Combatant.cs`、`rules/Economy/WorldState.cs`、`rules/Economy/HandWork.cs`、`src/UI/DayHud.cs`）先套上这个人练到的那一份
 - 结算页那一行在 `rules/Combat/ExpeditionResultPage.cs`，现在是 `NotYetKey`；委托板在 `rules/Combat/CommissionBoard.cs`，现在只出轻松与简单
