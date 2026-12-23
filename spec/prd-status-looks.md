@@ -99,7 +99,7 @@ last_verified: 2026-12-23
 - 回合开始时扣到 0 的，`Battle` 要接着轮下一个：现在 EndTurn 只跳过本来就倒下的人
 - 麻痹几成进 `data/config/combat.json` 的 statuses；名字、效果与日志那一句进 `data/text/zh-CN.json`
 - 开打时挂着的状态配在 BattleSpot 上（一个小资源的数组），读进站位交给规则层，开打时挂上，不记日志；只收有效果的那几种，别的载入时报错，说清只能在编辑器里预览
-- 状态小图标表要配齐 Known 里不借技能图标的那几个（`src/World/Combat/BattleStage.cs` 的 IndexPictures）：四种的图标资源先勾暂无，接进两份场景
+- 状态小图标表要配齐技能栏上方那一行画的每一个（`rules/Combat/CombatStatusIds.cs` 的 Pictured，`src/World/Combat/BattleStage.cs` 的 IndexPictures）：格挡、标记、屏障也画自己的图标，不借技能的；图标资源先勾暂无，接进两份场景
 - 着色器照工作区根 `effect-template.txt` 那几样参数写（每人一个种子、框多大、跟着战斗走的时间），模板里没有着色器本身；照 `src/World/Combat/HitFlash.cs` 那样写在代码里，一个人一份材质，不用实例参数；时间由讨伐那一屏每一帧给，暂停时不走，倍速乘上去
 - 一次冒哪一种、到点换下一种、新挂上的插进来，是规则层一段可测的逻辑；层数换多密、占几格换撒多宽也在规则层
 - 无头跑时引擎不编译着色器，要开窗跑一次探针看有没有编译错；颜色与样子对不对归作者实机
