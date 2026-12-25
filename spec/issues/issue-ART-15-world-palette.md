@@ -47,6 +47,8 @@ last_verified: 2026-12-20
 - [ ] 青绿（`cropteal`）对 `cropgreen` 与 `greenskin`
 - [ ] 蓝紫（`fruitblue`）对 `fruitpurple` 与 `gemblue`
 - [ ] `cropgreen` 第 5 档当菜帮：读作菜帮，不读作一片嫩叶
+- [ ] 叶绿（`leaf`）画一株作物的茎与叶：茎用 2–3 档、叶面 3–4 档、叶尖与受光处 5–6 档，读得出茎与叶的转折，不糊成一团；与作物绿（`cropgreen`）、毒（`poison`）并排仍分得开
+- [ ] 薄荷绿（`mint`）挨着青绿（`cropteal`）、绿宝石（`gemgreen`）与作物绿（`cropgreen`）：读作带水光的叶，不读作宝石
 
 **灵能与失衡**（口径在[世界观](../../../desc/世界观.md)）
 
@@ -111,5 +113,7 @@ last_verified: 2026-12-20
 - 色带名说颜色、不用季节名，换季照逐色的换色表（`ART-22`）。
 - 加色带时只调新加的那几条：已有的色带有图在用。
 - 暗处发灰的那一圈里，灰绿是 `greygreen`、灰玫红是 `greyrose`：两条同一档明度相同、都有半档；`greygreen` 以 2 档为准，别的档照它的色相与灰度给。
-- 缺哪一片用代码仓 `python tools/palette_probe.py gaps` 查：离色板 0.03 以上的格都补上了。补的是 `plum`（1 档为准）、`lavender`、`teal`、`turquoise`、`cyan`、`wine`、`olive`、`glowgreen`，加上 `flame`、`fruitorange`、`fruitred` 亮端各多一档。比各条最暗那一档还暗的不补。没选：另开一条紫灰，那几格离 `ash` 与 `skynight` 都不到 0.03。
+- 缺哪一片用代码仓 `python tools/palette_probe.py gaps` 查，画某一类东西觉得缺色时加 `--zoom 色相起 色相止` 放大看：离色板 0.03 以上的格都补上了。补的是 `plum`（1 档为准）、`lavender`、`teal`、`turquoise`、`cyan`、`wine`、`olive`、`glowgreen`，加上 `flame`、`fruitorange`、`fruitred` 亮端各多一档。比各条最暗那一档还暗的不补。没选：另开一条紫灰，那几格离 `ash` 与 `skynight` 都不到 0.03。
+- 色板加了颜色要重跑代码仓 `python tools/status_recolor.py`，给寒冷、诅咒、露出破绽的换色表补上新的那几行，只补新的、不动已写的；忘了的话 `tests/UI/StatusRecolorTests.cs` 里有一条会红。
+- 作物茎叶的绿缺一条鲜绿的叶色：`leaf` 以 #055B2F（2 档）、#62C40D（4 档）、#9AEA10（5 档）为准，色相从深翠绿 153° 一路收到柠檬绿 130°，其余档照这条走向给；`mint` 补薄荷那一片（色相 150° 上下、明暗 0.5 到 0.9）。
 - 待加，第一次画到时再定：比 `clothblue` 艳、又不是晶体也不发光的正蓝；`ash` 暗的那一半画大了够不够；常绿的树要不要跟草分开（借了草的色，换季时会跟着草变）。
