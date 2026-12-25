@@ -29,6 +29,7 @@ last_verified: 2026-12-20
 - [ ] 梅紫（`plum`）挨着褪紫（`mauve`）、灰玫红（`greyrose`）与紫灰（`ash`）：读作四种颜色
 - [ ] 薰衣草紫（`lavender`）挨着褪紫（`mauve`）与夜蓝（`night`）：读作淡紫，不读作蓝布或旧紫布
 - [ ] 灰青（`teal`）挨着兽人（`greenskin`）、亡灵（`undead`）与水（`water`）：四样分得开
+- [ ] 蓝紫（`violet`）画一个茄子：背光面 1–2 档、皮 2–3 档、受光处 4–5 档，与茄子紫（`fruitpurple`）、薰衣草紫（`lavender`）、夜蓝（`night`）并排仍分得开
 - [ ] 橄榄绿（`olive`）挨着枯草（`hay`）、嫩绿（`sprout`）与沙地（`sand`）：读作一块旧军装，不读作草或沙
 
 **鲜亮的那几条**
@@ -115,5 +116,6 @@ last_verified: 2026-12-20
 - 暗处发灰的那一圈里，灰绿是 `greygreen`、灰玫红是 `greyrose`：两条同一档明度相同、都有半档；`greygreen` 以 2 档为准，别的档照它的色相与灰度给。
 - 缺哪一片用代码仓 `python tools/palette_probe.py gaps` 查，画某一类东西觉得缺色时加 `--zoom 色相起 色相止` 放大看：离色板 0.03 以上的格都补上了。补的是 `plum`（1 档为准）、`lavender`、`teal`、`turquoise`、`cyan`、`wine`、`olive`、`glowgreen`，加上 `flame`、`fruitorange`、`fruitred` 亮端各多一档。比各条最暗那一档还暗的不补。没选：另开一条紫灰，那几格离 `ash` 与 `skynight` 都不到 0.03。
 - 色板加了颜色要重跑代码仓 `python tools/status_recolor.py`，给寒冷、诅咒、露出破绽的换色表补上新的那几行，只补新的、不动已写的；忘了的话 `tests/UI/StatusRecolorTests.cs` 里有一条会红。
+- 茄子偏蓝的深紫缺一条：`violet` 1 档以 #2E2544 为准（离 `skynight 2`、`shadow 1`、`night 1.5` 都在 0.03 以内），往亮处走到淡紫，彩度占明暗不超过 0.26；#68008C 离 `gempurple 1` 只差 0.013，算已有，没另加。
 - 作物茎叶的绿缺一条鲜绿的叶色：`leaf` 以 #055B2F（2 档）、#62C40D（4 档）、#9AEA10（5 档）为准，色相从深翠绿 153° 一路收到柠檬绿 130°，其余档照这条走向给；`mint` 补薄荷那一片（色相 150° 上下、明暗 0.5 到 0.9）。
 - 待加，第一次画到时再定：比 `clothblue` 艳、又不是晶体也不发光的正蓝；`ash` 暗的那一半画大了够不够；常绿的树要不要跟草分开（借了草的色，换季时会跟着草变）。
