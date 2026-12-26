@@ -1540,12 +1540,12 @@ SKILL_TABLE_DESC = "描述"
 SKILL_DATA_REL = "data/skills"
 SKILL_TEXT_REL = "data/text/zh-CN.json"
 TABLE_RULE_RE = re.compile(r"^[\s:\-]*$")
-# desc 那一列 → 技能数据里那一格，与那一列的写法：「无」与「—」是 0，别的照「数 单位」写。
+# desc 那一列 → 技能数据里那一格，与那一列的写法：「无」与「—」是 0，距离写「不限」的数据里是 null（指挥），别的照「数 单位」写。
 # 认不出的写法判失败：代码仓那一格只装得下一个数，desc 写成别的样子（例如花 HP）就是数据还没跟上。
 SKILL_NUMBER_COLUMNS = (
-    ("消耗", "mpCost", re.compile(r"^(\d+)\s*MP$"), "无"),
-    ("冷却", "cooldown", re.compile(r"^(\d+)\s*回合$"), None),
-    ("距离", "range", re.compile(r"^(\d+)\s*格$"), "—"),
+    ("消耗", "mpCost", re.compile(r"^(\d+)\s*MP$"), "无", None),
+    ("冷却", "cooldown", re.compile(r"^(\d+)\s*回合$"), None, None),
+    ("距离", "range", re.compile(r"^(\d+)\s*格$"), "—", "不限"),
 )
 
 
@@ -1719,10 +1719,14 @@ def skill_table_rows(text: str) -> tuple[dict[str, list[dict[str, str]]], int]:
 def skill_number_problems(name: str, row: dict[str, str], skill: dict) -> list[str]:
     """同名那一行的消耗、冷却与距离，与技能数据里那三格对不对得上；desc 那一行没有这几列的（被动技）不比。"""
     problems = []
-    for column, key, pattern, zero in SKILL_NUMBER_COLUMNS:
+    for column, key, pattern, zero, unlimited in SKILL_NUMBER_COLUMNS:
         if column not in row:
             continue
         cell = row[column]
+        if unlimited is not None and cell == unlimited:
+            if key not in skill or skill[key] is not None:
+                problems.append(f"「{name}」的{column}：desc 写「{cell}」，数据里 {key} 要写 null，实际 {skill.get(key, '没写')}")
+            continue
         match = pattern.match(cell)
         want = 0 if cell == zero else int(match.group(1)) if match else None
         have = skill.get(key)
@@ -1736,7 +1740,7 @@ def skill_number_problems(name: str, row: dict[str, str], skill: dict) -> list[s
 def check_skill_descriptions(rep: Report) -> int:
     """代码仓每个技能的描述、消耗、冷却与距离与 desc 技能那几张表里同名那一行一样，返回核过的技能数。
 
-    **消耗、冷却与距离**照同一行里那三列比：「无」与「—」是 0，别的照「数 单位」读。只比代码仓有的那一格（MP、回合、格），
+    **消耗、冷却与距离**照同一行里那三列比：「无」与「—」是 0，距离「不限」是 null，别的照「数 单位」读。只比代码仓有的那一格（MP、回合、格），
     desc 写成数据装不下的样子也判失败。用例里不再抄这几个数（代码仓 CONVENTIONS 的「测试」）。
 
     **按名字对，不按标识对**：desc 里没有标识那一列，名字是两边都有的那一格。代码仓每个技能的名字与描述，
